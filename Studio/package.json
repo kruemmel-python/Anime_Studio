@@ -9,13 +9,13 @@
     "webm-muxer": "^5.1.4"
   },
   "name": "kryth-studio",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "main": "main.cjs",
   "type": "module",
   "scripts": {
     "start": "node_modules\\electron\\dist\\electron.exe main.cjs",
-    "test": "node profile-test.mjs && node speech-calibration-test.mjs && node eyes-calibration-test.mjs && node wink-test.mjs",
+    "test": "node profile-test.mjs && node speech-calibration-test.mjs && node eyes-calibration-test.mjs && node wink-test.mjs && node rhythm-test.mjs && node upper-body-test.mjs",
     "build": "../vendor/runtime/python.exe ../build.py"
   }
 }

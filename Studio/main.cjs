@@ -30,8 +30,12 @@ else app.whenReady().then(()=>{
  function adapt(){const [w,h]=win.getContentSize();win.webContents.setZoomFactor(Math.min(1,h/780,w/1100))}
  win.on('resize',adapt);win.webContents.on('did-finish-load',adapt)
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault())
+ require('./web/wav-cache.cjs')(ipcMain,app.getPath('userData'))
  ipcMain.on('audio',(_,p)=>{
-  if(!voice?.stdin.writable||voice.stdin.writableLength>262144)return
+  if(!voice?.stdin.writable||voice.stdin.writableLength>(p.scan!==undefined?2097152:262144)){
+   if(p.scan!==undefined)emit({scan:p.scan,failed:'Sprachdienst ausgelastet'})
+   return
+  }
   if(test&&process.argv.includes('--audio-test')&&p.pcm&&p.id===2&&!win.laughTest){win.laughTest=true;emit({id:p.id,laugh:.90,speech:.1})}
   if(p.pcm)p.pcm=Buffer.from(p.pcm).toString('base64')
   voice.stdin.write(JSON.stringify(p)+'\n')

@@ -1,3 +1,4 @@
+import {setChin,setupBody,bodyCamera,bodyFrame,bodyPose,resetBody} from './body-camera.js'
 import {eyePoints,addAperture,lidValue} from './eyelids.js'
 import {delayed} from './synchrony.mjs'
 const mouths=[]
@@ -29,6 +30,7 @@ async function pump(token,input){
    pending?.close()
    pending=value
    received=performance.now()
+   bodyFrame(value,received)
    retries=0
   }
  }catch(err){if(token===session)console.warn('Video',err.message)}
@@ -71,7 +73,7 @@ async function startDetector(){
   worker.onmessage=({data})=>{
    busy=false
    if(data.error){fallback(data.error);return}
-   if(data.token===session&&stream&&performance.now()-data.time<250)accept(data.time,data.matrix,data.scores,data.eyes,data.aspect)
+   if(data.token===session&&stream&&performance.now()-data.time<250)accept(data.time,data.matrix,data.scores,data.eyes,data.aspect,data.chin)
   }
   return {close:()=>worker?.terminate()}
  }catch(e){
@@ -96,6 +98,7 @@ async function model(){
  try{return await FaceLandmarker.createFromOptions(files,{baseOptions:{modelAssetBuffer:new Uint8Array(data),delegate:'CPU'},runningMode:'VIDEO',numFaces:1,outputFaceBlendshapes:true,outputFacialTransformationMatrixes:true,minFaceDetectionConfidence:.52,minTrackingConfidence:.5})}finally{URL.revokeObjectURL(files.wasmBinaryPath)}
 }
 function stop(reason='Webcam aus'){
+ bodyCamera(false)
  blinkPair=makeBlink()
  session++;stream?.getTracks().forEach(t=>t.stop());stream=null
  reader?.cancel().catch(()=>{});reader=null
@@ -104,6 +107,7 @@ function stop(reason='Webcam aus'){
  state(reason)
 }
 function center(){
+ resetBody()
  if(!stream)return
  blinkPair=makeBlink();neutral=null;collect=[];current=null;tracking=false;state('Neutral schauen …')
 }
@@ -118,6 +122,7 @@ async function begin(ref=null,retry=false){
   const s=await navigator.mediaDevices.getUserMedia({video:{width:{ideal:640},height:{ideal:480},frameRate:{ideal:30,max:30},...(id?{deviceId:{exact:id}}:{})},audio:false})
   if(token!==session){s.getTracks().forEach(t=>t.stop());return}
   stream=s
+  bodyCamera(true)
   const track=s.getVideoTracks()[0]
   track.onended=()=>{if(token===session)stop('Kamera getrennt')}
   received=performance.now()
@@ -137,8 +142,10 @@ async function begin(ref=null,retry=false){
   $('camInfo').textContent=detector?'Windows-Kamerazugriff und Geräteauswahl prüfen.':'Das lokale Gesichtsmodell konnte nicht starten.'
  }
 }
+export function setHead(bone){head=bone;base=head.quaternion.clone()}
 export function cameraSetup(bone,perform,test){
- head=bone;base=head.quaternion.clone();action=perform;fake=test
+ setupBody()
+ setHead(bone);action=perform;fake=test
  $('camToggle').onclick=()=>{if(stream||started)stop();else{$('camInfo').textContent='Neutral in die Kamera schauen. Nur die Figur erscheint in der Aufnahme.';begin()}}
  $('settings').onclick=()=>{$('camOptions').hidden=!$('camOptions').hidden;if(!$('camOptions').hidden)list().catch(()=>{})}
  $('camDevice').onchange=()=>{if(stream||started)begin()}
@@ -174,13 +181,15 @@ function read(now){
  }else{
   if(video.readyState<2||video.currentTime===lastVideo)return
   lastVideo=video.currentTime;received=now;retries=0
+  bodyFrame(video,now)
  }
  const result=detector.detectForVideo(image,now)
  const matrix=result.facialTransformationMatrixes?.[0]?.data
  const scores=result.faceBlendshapes?.[0]?.categories
- accept(now,matrix,scores,eyePoints(result.faceLandmarks?.[0]),image===video?video.videoWidth/video.videoHeight:image.width/image.height)
+ accept(now,matrix,scores,eyePoints(result.faceLandmarks?.[0]),image===video?video.videoWidth/video.videoHeight:image.width/image.height,result.faceLandmarks?.[0]?.[152])
 }
-function accept(now,matrix,scores,eyes,aspect){
+function accept(now,matrix,scores,eyes,aspect,chin){
+ setChin(chin,now)
  if(!matrix||!scores){if(!neutral)collect=[];return}
  if(!matrix.every(Number.isFinite))return
  const delay=clamp(performance.now()-now,0,220)
@@ -262,7 +271,7 @@ export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
    const [x,y]=gaze(c),[x0,y0]=gaze(rest)
    set('gazeUD',clamp((y-y0)*profile.eyeY,-1,1))
    set('gazeLR',clamp((x-x0)*profile.eyeX*(mirror?-1:1),-1,1))
-   if(mode!=='Laugh'||liveLaugh){
+   if(!signal.vocalOnly&&(mode!=='Laugh'||liveLaugh)){
     const speech=$('lips').checked
     const jaw=speech?open:0
     const o=speech?round:0
@@ -279,7 +288,7 @@ export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
     set('smile',clamp(smile*express))
    }
    if(mode!=='Laugh')weights[lookup.nasalFlare]=clamp(weights[lookup.nasalFlare]+.35*pair('noseSneer')+.2*open)
-   if(!calibrating()&&smile>.59&&open>.36&&(!signal.active||signal.level<.08)&&$('laugh').checked){
+   if(!signal.vocalOnly&&!calibrating()&&smile>.59&&open>.36&&(!signal.active||signal.level<.08)&&$('laugh').checked){
     smiling+=dt
     if(smiling>.19&&now-lastLaugh>3200&&mode==='Idle'){
      action('Laugh');lastLaugh=now;smiling=-1.9
@@ -315,4 +324,9 @@ export function cameraTest(){return {worker:!!worker,maxError,direct:!!reader,la
 
 export function lateralOffset(){return slide}
 
+export function cameraBody(now,guest,mode,rig,dt){
+ const pose=bodyPose(now,guest,mode,calibrating())
+ if(guest||!['Idle','Laugh'].includes(mode)){rig.clear();return}
+ rig.apply(pose,dt,tracking)
+}
 export function trackedPose(){return tracking?filtered:unit}

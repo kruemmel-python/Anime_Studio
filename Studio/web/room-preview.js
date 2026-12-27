@@ -14,11 +14,11 @@ const light=new T.PointLight(0xd3c0ff,1.5,3);light.position.set(1,2,.75);s.add(l
 roomShadows(r,s)
 const hero=(await loader.loadAsync('./Varek.glb')).scene
 hero.traverse(o=>{if(o.isMesh&&'transmission' in o.material)o.material.transmission=0})
-const sheet=document.createElement('canvas');sheet.width=1440;sheet.height=810
+const sheet=document.createElement('canvas');sheet.width=1440;sheet.height=270*Math.ceil(Object.keys(rooms).length/3)
 const ctx=sheet.getContext('2d')
 let i=0
 for(const [key,[country]] of Object.entries(rooms)){
- if(i)await window.inspect.picture(key,mural(key).toDataURL('image/webp',.94))
+ if(i&&!['crypt','ofrenda'].includes(key))await window.inspect.picture(key,mural(key).toDataURL('image/webp',.94))
  const room=await makeRoom(loader,key,'science_fiction')
  s.add(room);r.shadowMap.needsUpdate=true
  cam.position.set(0,1.7,3.15);cam.lookAt(0,1.56,0)

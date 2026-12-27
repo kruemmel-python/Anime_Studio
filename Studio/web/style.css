@@ -55,3 +55,45 @@ main{height:calc(100vh - 74px);display:grid;grid-template-columns:1fr clamp(320p
 #roomError:not(:empty){margin-top:8px;color:#ffa2a2}
 @media(max-width:1250px){#roomDetails{display:none}}
 @media(max-height:740px){#roomGrid img{height:9vh}#roomGrid small{display:none}}
+
+#rescan[hidden]{display:none}
+.music-controls,.analysis-row,#headPower{display:flex;align-items:center;gap:10px}
+.music-controls,#headPower{margin-top:7px}
+.music-controls select{flex:1;min-width:0;width:0;height:35px}
+#tempo,#musicValue{white-space:nowrap;color:var(--accent);font-variant-numeric:tabular-nums}
+#headPower[hidden]{display:none}
+#headPower input{flex:1;min-width:40px}
+#headPower output{min-width:43px;text-align:right}
+.analysis-row{justify-content:space-between}
+#rescan{flex-shrink:0}
+#vocalStatus{font-size:12px}
+main{grid-template-rows:minmax(0,1fr)}
+aside{overflow-y:auto;scrollbar-width:thin;scrollbar-color:#454550 transparent}
+.transcript{min-height:110px}
+#headPower,#headPower label{margin:5px 0}
+#headPower label{margin:0}
+aside:has(#file:not([hidden])) .audio .line{margin:8px 0 5px}
+aside:has(#file:not([hidden])) .audio select{height:34px}
+@media(max-height:900px){
+ aside:has(#file:not([hidden])) .panel{padding:10px 13px}
+ aside:has(#file:not([hidden])) h2{margin-bottom:7px}
+ aside:has(#file:not([hidden])) .tabs{margin-bottom:7px}
+ aside:has(#file:not([hidden])) .player{margin-top:5px}
+}
+body:not(.veyra) #tiles .veyraAction{display:none}
+.veyra #tiles{grid-template-columns:repeat(9,minmax(0,1fr));gap:5px}
+.veyra #tiles button{font-size:clamp(10px,.83vw,12px);height:78px;padding-top:10px}
+.veyra #tiles kbd{top:3px;right:3px;font-size:9px}
+@media(max-width:1220px){.veyra #tiles button{font-size:10px}.veyra #tiles{gap:3px}}
+.acts h2{align-items:center;gap:10px}
+.wardrobe{display:flex;align-items:center;gap:7px;color:var(--mute);font:12px Inter}
+.wardrobe select{width:auto;height:32px;padding:0 6px;font:12px Inter;color:#f5f1ff}
+#action{font-size:12px}
+.guest .wardrobe,body:not(.veyra) #tiles [data-act="Waltz"]{display:none}
+body:not(.guest):not(.veyra) #tiles{grid-template-columns:repeat(8,minmax(0,1fr));gap:5px}
+body:not(.guest):not(.veyra) #tiles [data-act="Sing"],body:not(.guest):not(.veyra) #tiles [data-act="Groove"]{display:flex}
+@media(max-width:1250px){.wardrobe{font-size:0;gap:0}.acts h2{gap:6px}.acts h2 #action{font-size:11px}}
+@media(max-height:840px){.acts h2{margin-bottom:7px}}
+
+.acts .wardrobe{margin:0}
+.acts #action{min-width:92px;text-align:right}

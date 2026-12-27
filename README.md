@@ -1,8 +1,27 @@
 # KRYTH · Podcast-Studio
 
-## Windows x64 ohne Python-Installation
+## KRYTH 0.4.0 für Windows 11 x64
 
-1. Im [Release v0.3.0](https://github.com/kruemmel-python/Anime_Studio/releases/tag/v0.3.0) **KRYTH-Windows-x64-Standalone.zip** herunterladen.
+[Windows-Installer (.msi)](https://github.com/kruemmel-python/Anime_Studio/releases/download/v0.4.0/KRYTH-Windows-11-x64.msi) · [Portable ZIP](https://github.com/kruemmel-python/Anime_Studio/releases/download/v0.4.0/KRYTH-Windows-x64-Standalone.zip) · [Developer ZIP](https://github.com/kruemmel-python/Anime_Studio/releases/download/v0.4.0/KRYTH-Developer.zip)
+
+Der MSI-Installer richtet KRYTH für das aktuelle Benutzerkonto unter %LOCALAPPDATA%\Programs\KRYTH ein und erstellt Verknüpfungen auf dem Desktop und im Startmenü. Programm vor Updates schließen. Deinstallation über Windows-Einstellungen → Apps. Lokale Profile und WAV-Cache bleiben im Unterordner resources\app\profile erhalten. Das MSI und die Anwendung sind unsigniert. Die portable Ausgabe lässt sich unabhängig davon entpacken.
+
+## Neu auf der Bühne
+
+17 Figuren und 11 Studios. Varek, Veyra und Phoenix haben je drei wählbare Bühnenkostüme. Rock, Metal und Pop lassen sich unabhängig davon kombinieren. **V** startet Gesang und **J** Tanz. Die anderen 14 Figuren behalten ihre Kopf- und Gesichtsteuerung.
+
+![Untoter in der Mondgruft](Review/Gruft.png)
+![Voodoo-Puppe am Día de Muertos](Review/Ofrenda.png)
+
+Ohne gespeicherte Wahl erscheinen der Untote in der Mondgruft und die Voodoo-Puppe auf der Ofrenda. Die 64 dreidimensionalen Kerzen beider Bühnen flackern individuell. Die Hintergrundbilder bleiben statisch.
+
+Im Kameramenü „Oberkörper, Arme und Hände“ auswählen, beide Schultern sichtbar halten und mit **N** zentrieren. Die Erkennung schätzt Handflächen, Finger und Kinnkontakt. Bei Verdeckungen kann es zu Abweichungen kommen. Choreografien haben Vorrang. Die Erkennung läuft lokal.
+
+Bei Musik die WAV-Analyse „Musik · nur Stimme“ auswählen. Die lokale Trennung steuert die Mimik, der vollständige Mix bleibt hörbar. Das Ergebnis wird für gleiche Inhalte und Modi wiederverwendet. Details und Modellquellen stehen in [WAV-Hinweise.txt](Studio/WAV-Hinweise.txt). Die neue Kameraauswertung nutzt zusätzlich [MediaPipe Pose Lite](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task) und [Hand Landmarker](https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task).
+
+## Portable Version ohne Python-Installation
+
+1. Im [Release v0.4.0](https://github.com/kruemmel-python/Anime_Studio/releases/tag/v0.4.0) **KRYTH-Windows-x64-Standalone.zip** herunterladen.
 2. Das gesamte ZIP in einen kurzen, beschreibbaren Pfad entpacken, etwa D:\Kryth.
 3. **KRYTH.exe** im entpackten Ordner starten und auf „Lokal bereit“ warten. Alle Unterordner werden benötigt.
 
@@ -29,6 +48,10 @@ Die eingebettete Laufzeit stammt aus [CPython 3.11.9 für Windows x64](https://w
 - Die Messung schätzt den relativen Zeitversatz aus Mundöffnung und Lautstärke. Bei unklarer Messung bleibt die bisherige Korrektur erhalten. „Mundabgleich“ verschiebt die beiden Bewegungsquellen gegeneinander. „Tonkorrektur“ ändert den Versatz in der Aufzeichnung. Die Regler werden direkt für die aktuelle Figur gespeichert. Das Profil enthält numerische Werte, keine Ton- oder Bildaufzeichnungen.
 - Für echte Messwerte sind Stimme und Kamera des jeweiligen Nutzers erforderlich. Der mitgelieferte Stand ist ohne persönliche Profile. Der neutrale Kopfbezug wird pro Kamerasitzung ermittelt.
 - Aufnahme mit kurzer Probe kontrollieren. Auflösung und Bildrate hängen von Fenster und Hardware ab. Das gespeicherte Format ist WebM mit VP8 und Opus.
+
+## MSI selbst bauen
+
+Nach Build.cmd im Projektordner mit WiX Toolset 4.0.6 auf dem Suchpfad `vendor\runtime\python.exe -I -B build-msi.py` ausführen. Alternativ WIX_EXE auf die wix.exe setzen. Das Ergebnis liegt unter dist. Für den ZIP-Build ist WiX optional. Für eine unveränderte Auslieferung das Programm im Build-Verzeichnis vor dem Paketbau geschlossen lassen.
 
 ## Entwicklung
 

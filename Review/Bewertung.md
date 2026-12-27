@@ -1,3 +1,7 @@
+## Ergänzung zum Stand 0.4.0
+
+Die folgende ursprüngliche Schätzgrundlage dokumentiert einen früheren Stand. Für eine aktuelle Bewertung zusätzlich die drei Bühnenfiguren mit Kostümen, Gesang und Tanz, die Haar- und Stoffbewegungen, elf Studios einschließlich animierter Kerzen, Hand- und Körpertracking, WAV-Stimmentrennung mit Cache sowie das Windows-MSI separat berücksichtigen. Funktionsumfang und Einschränkungen stehen in der README.
+
 # Auftrag zur technischen Aufwandsschätzung
 
 Gesucht sind die heutigen Kosten, um den vorliegenden Funktionsumfang für Windows x64 erneut zu entwickeln. Bitte den Aufwand nach Rollen, Personentagen, Tagessätzen, Fremdkosten und Unsicherheit aufschlüsseln. Den funktionierenden Stand anhand der beiliegenden Quellen und der laufenden Anwendung prüfen. Keine historischen Arbeitsstunden oder Verkaufspreise aus Dateigrößen ableiten.

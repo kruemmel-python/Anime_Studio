@@ -1,6 +1,6 @@
 KRYTH · PODCAST-STUDIO
 
-Start per Doppelklick auf „KRYTH Podcast-Studio“ im Projektordner oder auf Studio\Start.cmd.
+Windows-Version über KRYTH.exe starten. Für den Quellcode siehe README.md.
 Auf „Lokal bereit“ warten. Alle Modelle und Szenen liegen auf diesem Rechner. Die App startet mit ausgeschaltetem Mikrofon. Zum Beenden das Fenster schließen.
 
 Ton und Mimik
@@ -58,3 +58,9 @@ Jede Figur hat einen festen Basisknochen, einen Kopfknochen und 20 Gesichtsknoch
 
 Länderstudios
 Mit B oder „Studio wechseln“ die Galerie öffnen. Kulisse und Stil wählen und mit „Studio übernehmen“ bestätigen. Das Archiv hat einen festen Stil. Die Auswahl wird für die aktuelle Figur auf diesem Rechner gespeichert. Beim ersten Wechsel zu einer bisher nicht eingerichteten Figur bleibt das Land erhalten und der Stil wird automatisch angepasst. Varek erhält Science-Fiction, die Weihnachts- und Gruselfiguren Fantasy, Eisbär und Schneetiger Neutral und die übrigen Tiere Modern. Die Standbilder zeigen die Architektur in einer Beispielbeleuchtung. Ein Studiowechsel verändert weder die Kameraposition noch die Gesichtskalibrierung. Die Galerie selbst wird nicht aufgezeichnet.
+
+Bühne und Webcam
+Varek, Veyra und Phoenix bieten Kostüme und Rock, Metal oder Pop. V startet Gesang, J den Tanz und Esc beendet die Aktion.
+Im Kameramenü „Oberkörper, Arme und Hände“ wählen. Beide Schultern und Hände zeigen. N setzt die Neutralposition. Bei Aktionen hat die Animation Vorrang. Verdeckungen und Perspektive können die Schätzung beeinflussen.
+Die Mondgruft und Día de Muertos sind unter „Studio wechseln“ verfügbar. Ohne gespeicherte Wahl erhalten Untoter und Voodoo-Puppe diese Kulissen automatisch.
+Musik und Gesang sind in WAV-Hinweise.txt beschrieben.

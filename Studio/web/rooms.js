@@ -1,3 +1,4 @@
+import {stages,preferredStage,buildStage} from './memorial-stages.js'
 import {surface,bloom} from './set-light.js'
 import * as T from 'three'
 export const rooms={
@@ -9,7 +10,8 @@ export const rooms={
  india:['Indien','Juwelen und Bögen'],
  norway:['Norwegen','Nordlicht und Schiefer'],
  mexico:['Mexiko','Terrakotta-Hof'],
- morocco:['Marokko','Mosaikgalerie']
+ morocco:['Marokko','Mosaikgalerie'],
+ ...stages
 }
 export const genres={auto:'Automatisch',science_fiction:'Science-Fiction',fantasy:'Fantasy',historical:'Historisch',contemporary:'Modern',neutral:'Neutral'}
 const mood={
@@ -19,7 +21,7 @@ const mood={
  contemporary:[0xfff8ef,1.27,.23,.47],
  neutral:[0xffffff,1,.08,.72]
 }
-const autoStyle=id=>id==='varek'?'science_fiction':/pixellabs|noel|star|christmas|boy/.test(id)?'fantasy':/tiger-3542|bear/.test(id)?'neutral':'contemporary'
+const autoStyle=id=>['varek','veyra'].includes(id)?'science_fiction':/phoenix|pixellabs|noel|star|christmas|boy/.test(id)?'fantasy':/tiger-3542|bear/.test(id)?'neutral':'contemporary'
 export function prepareRoom(group,key,genre,wall,interior){
  const [tint,gain,metal,rough]=mood[genre]
  const parts=[]
@@ -93,11 +95,12 @@ export function prepareRoom(group,key,genre,wall,interior){
 }
 export function disposeRoom(group){
  const geometry=new Set(),materials=new Set()
- group.traverse(o=>{if(o.isMesh)geometry.add(o.geometry);if(o.isMesh||o.isSprite)materials.add(o.material)})
+ group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isMesh)geometry.add(o.geometry);if(o.isMesh||o.isSprite)materials.add(o.material)})
  geometry.forEach(g=>g.dispose())
  materials.forEach(m=>{m.map?.dispose();m.dispose()})
 }
 export async function makeRoom(loader,key,style){
+ if(Object.hasOwn(stages,key))return buildStage(key,style)
  const url=key==='archive'?'./Archiv.glb':'./studios/'+key+'-'+style+'.glb'
  const glb=await loader.loadAsync(url)
  try{
@@ -159,7 +162,8 @@ export function setupRooms(world,loader,original,renderer){
   let saved
   try{saved=JSON.parse(localStorage.getItem(storage(id)))}catch{}
   const valid=saved&&Object.hasOwn(rooms,saved.key)&&Object.hasOwn(genres,saved.style)
-  try{await choose(valid?saved.key:chosen,valid?saved.style:'auto',id,false)}
+  const fallback=preferredStage(id)??(Object.hasOwn(stages,chosen)?'archive':chosen)
+  try{await choose(valid?saved.key:fallback,valid?saved.style:'auto',id,false)}
   catch(e){
    console.warn('Studiowechsel',e.message)
    if(style==='auto')style=resolve(presenter,style)

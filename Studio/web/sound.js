@@ -1,6 +1,9 @@
 import {profile,calibrating,heardWords,profileVersion} from './calibration.js'
 let lastLaughScore=0
 import {cameraLag} from './camera.js'
+import {createMotion} from './rhythm.mjs'
+const musicPose=createMotion()
+import {musicBeat,scanWav,receiveScan,vocalFrame,metadataReady,cancelScan} from './vocals.js'
 import {Muxer,ArrayBufferTarget} from '../node_modules/webm-muxer/build/webm-muxer.mjs'
 const $=id=>document.getElementById(id)
 const status=(text,on=false)=>{$('status').lastElementChild.textContent=text;$('status').classList.toggle('ready',on)}
@@ -13,6 +16,7 @@ const bar=e=>e.style.setProperty('--pct',(e.value/e.max*100)+'%')
 let hand=()=>{},captureFrame=null
 export function frameReady(){captureFrame?.()}
 function receive(m){
+ if(receiveScan(m))return
  if(m.ready){ready=true;status('Lokal bereit',true);return}
  if(m.error){status('Analyse offline');console.error(m.error);warn('Spracherkennung nicht verfügbar.');return}
  if(m.id!==seq)return
@@ -24,7 +28,8 @@ function receive(m){
  }
  if(m.speech!==undefined)speech=m.speech
  if(m.laugh!==undefined)lastLaughScore=m.laugh
- if(active&&!calibrating()&&$('laugh').checked&&m.laugh>(mode==='mic'?profile.laugh:.24)&&performance.now()>laughLock){hand('Laugh');laughLock=performance.now()+2400}
+ const vocal=mode==='wav'&&vocalFrame(file.currentTime)
+ if(active&&!vocal&&!calibrating()&&$('laugh').checked&&m.laugh>(mode==='mic'?profile.laugh:.24)&&performance.now()>laughLock){hand('Laugh');laughLock=performance.now()+2400}
 }
 function connect(){
  if(ctx)return
@@ -100,13 +105,16 @@ function change(m){
  if(mode===m)return
  if(!file.paused)file.pause()
  end();mode=m;warn('');$('micro').hidden=m!=='mic';$('file').hidden=m!=='wav'
+ if(m==='mic')cancelScan()
+ else if(file.src&&$('play').disabled)scanWav()
  for(let n of ['mic','wav'])$(n).classList.toggle('on',m===n)
 }
 export function loadWav(blob){
  change('wav');file.pause();end()
  if(file.src)URL.revokeObjectURL(file.src)
  $('play').disabled=true;$('choose').lastElementChild.textContent=blob.name||'Probe.wav'
- file.src=URL.createObjectURL(blob);file.load()
+ $('rescan').hidden=$('wavMode').value==='speech'
+ file.src=URL.createObjectURL(blob);file.load();scanWav(blob)
 }
 async function togglePlay(){
  if(mode!=='wav'||$('play').disabled)return
@@ -131,9 +139,13 @@ export function setupAudio(canvas,action){
  $('choose').onclick=()=>$('upload').click()
  $('upload').onchange=e=>{if(e.target.files[0])loadWav(e.target.files[0]);e.target.value=''}
  $('play').onclick=togglePlay
+ $('headMusic').onchange=()=>{$('headPower').hidden=$('headMusic').value==='off'}
+ $('musicPower').oninput=()=>{bar($('musicPower'));$('musicValue').textContent=$('musicPower').value+' %'}
+ $('wavMode').onchange=()=>{file.pause();end();$('rescan').hidden=!file.src||$('wavMode').value==='speech';scanWav()}
+ $('rescan').onclick=()=>{file.pause();end();scanWav(null,true)}
  file.onpause=()=>{if(mode==='wav'&&active)end()}
  file.onerror=()=>{end();warn('Diese WAV-Datei konnte nicht geladen werden.')}
- file.onloadedmetadata=()=>{$('duration').textContent=stamp(file.duration).slice(3);$('seek').max=file.duration;$('play').disabled=false}
+ file.onloadedmetadata=()=>{$('duration').textContent=stamp(file.duration).slice(3);$('seek').max=file.duration;metadataReady()}
  file.ontimeupdate=()=>{$('seek').value=file.currentTime;bar($('seek'))}
  $('seek').oninput=e=>{if(file.src){file.currentTime=+e.target.value;if(active)begin()}bar(e.target)}
  bar($('seek'))
@@ -212,8 +224,9 @@ function paintRec(){
  $('tagtext').textContent=recording?'REC':'Vorschau'
  $('tagtext').parentElement.classList.toggle('live',recording)
 }
-export function audioState(time){
+export function audioState(time,dt=1/60){
  let rms=0
+ const vocal=active&&mode==='wav'&&vocalFrame(file.currentTime)
  if(an&&active){
   an.getFloatTimeDomainData(wave);an.getByteFrequencyData(spec)
   rms=Math.sqrt(wave.reduce((s,n)=>s+n*n,0)/wave.length)
@@ -226,14 +239,19 @@ export function audioState(time){
    high<mid*.24&&mid>bass*.55&&mid<bass*.86?'L':
    hiss>mid*.63&&hiss>800?'SZ':high>mid*.92?'I':mid>bass*1.17?'AA':high>mid*.43?'E':mid<bass*.22?'U':'O'
  }
+ const inputRms=rms
+ if(vocal){
+  rms=vocal.rms
+  current=rms<.013&&lastRms>.028?'MBP':vocal.shape
+ }
  const closing=current==='MBP'&&lastRms>.028
  lastRms=rms
  level+=(Math.min(1,Math.sqrt(Math.max(0,rms-(mode==='mic'?profile.noise:.009)))*(mode==='mic'?profile.mic:2.8))-level)*.72
  if(time-uiTime>54){
-  uiTime=time;let dB=20*Math.log10(rms||1e-6)
+  uiTime=time;let dB=20*Math.log10(inputRms||1e-6)
   $('db').textContent=dB< -65?'−∞ dB':Math.round(dB)+' dB'
   meter.forEach((b,i)=>b.style.background=i<(dB+60)*.6?(i>32?'#fc807a':i>27?'#faca75':'#73dfbd'):'')
-  $('detected').textContent=time<laughLock?'Lachen':!active?'Kein Signal':level>.08||speech>.48?'Sprache':'Hört zu …'
+  $('detected').textContent=time<laughLock?'Lachen':!active?'Kein Signal':vocal?(level>.08?'Stimme':'Keine Stimme'):level>.08||speech>.48?'Sprache':'Hört zu …'
   $('time').textContent=stamp(recording?(time-origin)/1000:mode==='wav'?file.currentTime:0)
  }
  let baseline=0,faceDelay=0
@@ -253,7 +271,9 @@ export function audioState(time){
   while(history.length>1&&history[1].stamp<=target)history.shift()
   articulation=history[0]
  }
- return {baseline,faceDelay,mic:active&&mode==='mic',speech,rms,laugh:lastLaughScore,level:$('lips').checked?articulation.level:0,shape:articulation.shape,power:+$('power').value/75,active}
+ const music=musicPose(dt,mode==='wav'?$('headMusic').value:'off',+$('musicPower').value/100,
+  musicBeat(file.currentTime),active&&!file.paused?inputRms:0)
+ return {music,beat:mode==='wav'&&active&&!file.paused?musicBeat(file.currentTime):null,baseline,faceDelay,vocalOnly:!!vocal,mic:active&&mode==='mic',speech,rms,laugh:lastLaughScore,level:$('lips').checked?articulation.level:0,shape:articulation.shape,power:+$('power').value/75,active}
 }
 export const isRecording=()=>recording
 

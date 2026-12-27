@@ -1,17 +1,21 @@
+import {rigUpperBody} from './upper-body.js'
+import {prepareStage,stageControls} from './performance.js'
 import {setupRooms,roomShadows} from './rooms.js'
 import {selectProfile} from './calibration.js'
 import {cast,loadGuest} from './cast.js'
 import {bindNeck} from './neck.js'
-import {trackedPose,lateralOffset,cameraSetup,driveFace,restoreHead,cameraTest,scenarioTest} from './camera.js'
+import {cameraBody,setHead,trackedPose,lateralOffset,cameraSetup,driveFace,restoreHead,cameraTest,scenarioTest} from './camera.js'
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {frameReady,setupAudio,audioState,loadWav,isRecording} from './sound.js'
 const $=id=>document.getElementById(id)
 const buttons=[['Idle','Ruhe','wind','Esc'],['Laugh','Lachen','laugh','L'],['Emote','Warnen','hand','G'],['Investigate','Analysieren','scan-line','I'],['Turn','Drehen','rotate-cw','T'],['SpeechDemo','Sprechprobe','speech','P']]
+const stageModes=['Sing','Groove','Waltz']
+buttons.push(['Sing','Singen','mic-vocal','V'],['Groove','Groove','audio-lines','J'],['Waltz','Walzer','music-2','U'])
 const names={Walk:'Gehen',Run:'Laufen',Jump:'Sprung'}
 for(const [id,title,icon,key] of buttons){
  names[id]=title
- const b=document.createElement('button');b.dataset.act=id
+ const b=document.createElement('button');b.dataset.act=id;if(stageModes.includes(id))b.classList.add('veyraAction')
  b.innerHTML='<i data-lucide="'+icon+'"></i>'+title+'<kbd>'+key+'</kbd>'
  $('tiles').append(b)
 }
@@ -32,7 +36,7 @@ async function start(){
  const [figure,room]=await Promise.all(['Varek','Archiv'].map(n=>loader.loadAsync('./'+n+'.glb')))
  const anchor=new T.Group();anchor.add(figure.scene);world.add(room.scene,anchor)
  const sets=setupRooms(world,loader,room.scene,renderer)
- const faces=[],nal=[]
+
  // The closed GLB eyelids leave a narrow strip of retina. Shade it as the lid seam.
  const lids={value:new T.Vector2()}
  function eyelidMaterial(material){
@@ -48,6 +52,13 @@ async function start(){
    `)
   }
  }
+ world.add(new T.HemisphereLight(0xd8eaff,0x6977be,1.08))
+ function sun(c,x,y,z,intensity){const l=new T.DirectionalLight(c,intensity);l.position.set(x,y,z);world.add(l)}
+ sun(0xffead5,2,4,4,2.1);sun(0x87bdff,-4,1,2,1.1);sun(0x86ebff,-1,2,-3,3.8)
+ const light=new T.PointLight(0xd3c0ff,1.5,3);light.position.set(1,2,.75);world.add(light)
+ roomShadows(renderer,world)
+ function prepareHost(figure,secondary,id='varek'){
+  const faces=[],nal=[]
  figure.scene.traverse(o=>{
   if(!o.isMesh)return
   o.frustumCulled=false
@@ -59,19 +70,30 @@ async function start(){
  })
  if(!faces.length)throw Error('Mimikkontrollen fehlen')
 
- world.add(new T.HemisphereLight(0xd8eaff,0x6977be,1.08))
- function sun(c,x,y,z,intensity){const l=new T.DirectionalLight(c,intensity);l.position.set(x,y,z);world.add(l)}
- sun(0xffead5,2,4,4,2.1);sun(0x87bdff,-4,1,2,1.1);sun(0x86ebff,-1,2,-3,3.8)
- const light=new T.PointLight(0xd3c0ff,1.5,3);light.position.set(1,2,.75);world.add(light)
- roomShadows(renderer,world)
  const mixer=new T.AnimationMixer(figure.scene),actions={},morph={}
  for(const clip of figure.animations){
-  let id=clip.name.replace('Varek_','')
+  let id=clip.name.replace(/^(Varek|Veyra|Phoenix)_/,'')
   const facial=clip.tracks.find(t=>t.name.endsWith('morphTargetInfluences'))
   if(facial)morph[id]=facial.createInterpolant()
   clip.tracks=clip.tracks.filter(t=>!t.name.endsWith('morphTargetInfluences')&&!/^Krythar\.(position|quaternion)$/.test(t.name))
   if(clip.tracks.length)actions[id]=mixer.clipAction(clip)
  }
+  const stageRig=prepareStage(figure.scene,actions,mixer,id)
+  const mic=stageRig.mic
+  if(mic)mic.visible=false
+  const head=figure.scene.getObjectByName('head')
+  const origin=head.position.clone()
+  const neck=secondary?{head,reset(){head.position.copy(origin)},pose(){}}:bindNeck(figure.scene)
+  return {...stageRig,upper:rigUpperBody(figure.scene),model:figure.scene,faces,nal,mixer,morph,actions,neck,mic}
+ }
+ const controls=stageControls(()=>{
+  if(!guest&&['Sing','Groove'].includes(mode))swap(mode,true)
+ })
+ const mainHost=prepareHost(figure,false)
+ const performers=new Map()
+ let host=mainHost
+ controls.bind(host)
+ let {faces,nal,mixer,morph,actions,neck,mic}=host
  const lookup=faces[0].morphTargetDictionary
  console.log('Szene',faces.length,Object.keys(actions).join(','),Object.keys(morph).join(','))
  let yaw=.08,tilt=.03,zoom=1,cam=1,dist=1.65,target=1.69,heading=0,mode='',next='',remaining=0,old,clock=0,started=0,camShift=0
@@ -81,15 +103,33 @@ async function start(){
  let guest=null,side=0
  const picker=$('character'),message=$('castStatus')
  for(const [index,[name]] of cast.entries())picker.add(new Option(name,String(index)))
+ picker.add(new Option('Veyra','veyra'))
+ picker.add(new Option('Phoenix','phoenix'))
  async function changeCharacter(value){
   if(picker.disabled)return
   picker.disabled=true;message.hidden=false
   message.textContent='Figur wird geladen …'
   try{
-   const nextGuest=value===''?null:await loadGuest(loader,cast[Number(value)])
+   const role=value==='veyra'?'Veyra':value==='phoenix'?'Phoenix':null
+   const female=!!role
+   if(female&&!performers.has(value))performers.set(value,prepareHost(await loader.loadAsync('./'+role+'.glb'),true,value))
+   const nextGuest=female||value===''?null:await loadGuest(loader,cast[Number(value)])
+   const selected=female?performers.get(value):mainHost
+   if(selected!==host){
+    host.upper.clear();neck.reset();restoreHead();mixer.stopAllAction()
+    anchor.remove(host.model)
+    host=selected
+    host.flow?.reset()
+    ;({faces,nal,mixer,morph,actions,neck,mic}=host)
+    anchor.add(host.model)
+    setHead(neck.head)
+    mode='';old=null
+   }
+   document.body.classList.toggle('veyra',female)
    if(guest){world.remove(guest.scene);guest.dispose()}
    guest=nextGuest
-   selectProfile(...(guest?[cast[Number(value)][1],guest.name]:[]))
+   if(!guest)controls.bind(host)
+   selectProfile(...(female?[value,role]:guest?[cast[Number(value)][1],guest.name]:[]))
    soft.fill(0)
    if(guest)world.add(guest.scene)
    anchor.visible=!guest
@@ -97,12 +137,12 @@ async function start(){
    $('guestHelp').hidden=!guest
    reset();anchor.rotation.y=0;picker.value=value
    ;[target,dist,side]=guest?guest.frame(cam):[1.668,1.88,0]
-   await sets.restore(guest?cast[Number(value)][1]:'varek')
+   await sets.restore(female?value:guest?cast[Number(value)][1]:'varek')
    message.hidden=true
   }catch(e){
    console.error('Figur',e.message)
    message.textContent='Figur konnte nicht geladen werden.'
-   picker.value=guest?String(cast.findIndex(c=>c[0]===guest.name)):''
+   picker.value=guest?String(cast.findIndex(c=>c[0]===guest.name)):([...performers].find(([,model])=>model===host)?.[0]??'')
   }finally{picker.disabled=false;picker.blur()}
  }
  picker.onchange=()=>changeCharacter(picker.value)
@@ -111,24 +151,32 @@ async function start(){
   document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on',+b.dataset.cam===i))
  }
  for(const b of document.querySelectorAll('[data-cam]'))b.onclick=()=>select(+b.dataset.cam)
- function swap(id){
-  if(mode===id)return
+ function swap(id,refresh=false){
+  if(mode===id&&!refresh)return
   mode=id;started=clock
-  const act=actions[guest||id==='SpeechDemo'?'Idle':id]
+  if(mic)mic.visible=id==='Sing'
+  const genre=controls.genre()
+  const styled=genre!=='Original'&&['Sing','Groove'].includes(id)
+  const act=actions[guest||id==='SpeechDemo'?'Idle':styled?genre+id:id]
   if(old!==act){
    old?.fadeOut(.16)
    act.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(.16).play()
-   if(!['Idle','Walk','Run','SpeechDemo'].includes(id)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+   if(!['Idle','Walk','Run','SpeechDemo',...stageModes].includes(id)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
    old=act
   }
-  $('action').textContent=names[id]
+  $('action').textContent=styled?genre+' · '+(id==='Sing'?'Gesang':'Tanz'):names[id]
   document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('active',b.dataset.act===id))
  }
  let liveLaugh=false
  function automatic(id){
-  if(mode!=='SpeechDemo'&&mode!=='Laugh')perform(id,true)
+  if(!stageModes.includes(mode)&&mode!=='SpeechDemo'&&mode!=='Laugh')perform(id,true)
  }
  function perform(id,automaticAction=false){
+  if(stageModes.includes(id)){
+   if(guest||(host===mainHost&&id==='Waltz'))return
+   if(mode===id)return perform('Idle')
+   liveLaugh=false;down.clear();next=id;remaining=Infinity;swap(id);return
+  }
   liveLaugh=id==='Laugh'&&automaticAction
   if(guest&&!['Idle','Laugh','SpeechDemo'].includes(id))return
   if(id==='Idle'){remaining=0;next='';down.clear();swap('Idle');return}
@@ -140,7 +188,7 @@ async function start(){
  }
  $('reset').onclick=reset
  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>perform(b.dataset.act))
- const commands={KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
+ const commands={KeyV:'Sing',KeyJ:'Groove',KeyU:'Waltz',KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
  window.onkeydown=e=>{
   if($('guide').open||$('fit').open||$('studioLibrary').open)return
   let c=e.code
@@ -169,7 +217,7 @@ async function start(){
  const press=k=>Number(!guest&&down.has(k))
  function animate(now){
   const dt=Math.min(.18,(now-last)/1000);last=now;clock+=dt
-  const signal=audioState(now)
+  const signal=audioState(now,dt)
   let x=press('KeyD')-press('KeyA'),z=press('KeyW')-press('KeyS'),moving=x||z,fast=down.has('ShiftLeft')||down.has('ShiftRight')
   heading+=(press('KeyQ')-press('KeyE'))*dt*2.35
   if(remaining>0){
@@ -194,8 +242,18 @@ async function start(){
   anchor.position.x=T.MathUtils.clamp(anchor.position.x,-1.7,1.7)
   anchor.position.z=T.MathUtils.clamp(anchor.position.z,-.24,2.4)
   anchor.rotation.y+=Math.atan2(Math.sin(heading-anchor.rotation.y),Math.cos(heading-anchor.rotation.y))*Math.min(1,dt*13)
-  neck.reset();restoreHead()
-  if(!guest)mixer.update(dt)
+  host.upper.restore();neck.reset();restoreHead()
+  if(!guest){
+   const genre=controls.genre()
+   if(old&&genre!=='Original'&&['Sing','Groove'].includes(mode)){
+    const length=old.getClip().duration
+    if(Number.isFinite(signal.beat)){
+     old.time=length*((signal.beat%4+4)%4)/4
+     old.timeScale=0
+    }else old.timeScale=length*({Rock:122,Metal:152,Pop:112}[genre])/240
+   }
+   mixer.update(dt)
+  }
   const b=1-Math.exp(-dt*32)
   weights.fill(0)
   if(mode==='SpeechDemo'||(mode==='Laugh'&&!liveLaugh))weights.set(morph[mode].evaluate(elapsed))
@@ -217,8 +275,13 @@ async function start(){
    weights[lookup.jawOpen]=Math.max(weights[lookup.jawOpen],signal.level*.67)
   }
   driveFace(now,dt,lookup,weights,mode,signal,liveLaugh)
+  cameraBody(now,guest,mode,host.upper,dt)
+  musicAngles.set(...signal.music)
+  musicRotation.setFromEuler(musicAngles)
+  neck.head.quaternion.multiply(musicRotation)
   neck.pose()
   neck.head.position.x+=lateralOffset()
+  if(!guest)host.flow?.(dt,mode)
   // Fast closure, brief contact and a slower release, independent for each eye.
   for(const eye of eyes){
    const {blink,squint}=eye
@@ -238,7 +301,7 @@ async function start(){
    weights[i]*=visible;soft[i]*=visible
   }
   for(let i=0;i<weights.length;i++)soft[i]=mix(soft[i],weights[i],b)
-  if(guest)guest.pose(trackedPose(),lateralOffset(),soft,lookup,mode)
+  if(guest)guest.pose(guestRotation.copy(trackedPose()).multiply(musicRotation),lateralOffset(),soft,lookup,mode)
   else for(const f of faces)for(let i=0;i<soft.length;i++)f.morphTargetInfluences[i]=soft[i]
   for(const m of nal){m.emissive.setHex(mode==='Run'?0xf4c933:mode==='Jump'?0x9b58e6:mode==='Emote'?0x195dff:0x3989b8);m.emissiveIntensity=1.7+.42*Math.sin(clock*2)}
   const w=stage.clientWidth,h=stage.clientHeight
@@ -251,6 +314,7 @@ async function start(){
   const pos=anchor.position
   camera.position.set(pos.x+side+Math.sin(yaw)*dist,target+tilt*dist,pos.z+Math.cos(yaw)*dist)
   camera.lookAt(pos.x+side,target,pos.z)
+  sets.active.updateCandles?.(now*.001)
   renderer.render(world,camera);frameReady()
   if(test&&signal.level>.12){
    peak=Math.max(peak,soft[lookup.jawOpen])
@@ -260,7 +324,8 @@ async function start(){
  }
  const seen=new Set(),demo=new Set()
  let peak=0,rw=0,rh=0,last=performance.now()
- const neck=bindNeck(figure.scene)
+ const musicAngles=new T.Euler(0,0,0,'YXZ'),musicRotation=new T.Quaternion(),guestRotation=new T.Quaternion()
+
  cameraSetup(neck.head,automatic,test)
  setupAudio(canvas,automatic);selectProfile();await sets.restore('varek');swap('Idle');$('loading').remove()
  function renderProbe(i){

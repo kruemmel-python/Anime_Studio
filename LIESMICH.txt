@@ -1,4 +1,4 @@
-﻿KRYTH Podcast-Studio 0.3.0 · Windows x64
+KRYTH Podcast-Studio 0.4.0 · Windows x64
 
 1. Das komplette ZIP in einen beschreibbaren Ordner entpacken.
 2. KRYTH.exe im entpackten Ordner öffnen. Die Unterordner müssen neben der EXE bleiben.
@@ -10,3 +10,9 @@
 Python, Node.js und die Modelle sind enthalten. Keine Installation oder Paketdownloads erforderlich.
 Profile liegen unter resources\app\profile. Beim Aktualisieren in einen neuen Ordner entpacken und den alten Ordner als Sicherung behalten.
 Die Anwendung ist nicht signiert.
+
+Bühne und Webcam
+Varek, Veyra und Phoenix bieten Kostüme und Rock, Metal oder Pop. V startet Gesang, J den Tanz und Esc beendet die Aktion.
+Im Kameramenü „Oberkörper, Arme und Hände“ wählen. Beide Schultern und Hände zeigen. N setzt die Neutralposition. Bei Aktionen hat die Animation Vorrang. Verdeckungen und Perspektive können die Schätzung beeinflussen.
+Die Mondgruft und Día de Muertos sind unter „Studio wechseln“ verfügbar. Ohne gespeicherte Wahl erhalten Untoter und Voodoo-Puppe diese Kulissen automatisch.
+Musik und Gesang sind in WAV-Hinweise.txt beschrieben.

@@ -70,7 +70,7 @@ app.whenReady().then(async()=>{
    if(!document.getElementById('loading')&&document.getElementById('roomName').textContent==='Japan')return
    await new Promise(r=>setTimeout(r,50))
   }throw Error('reload failed')})
-  log('PASS all 40 sets, archive, Varek and Welpe, persistence after reload')
+  log('PASS all 50 set variants, archive, Varek and Welpe, persistence after reload')
   app.quit()
  }catch(e){log(e.stack);app.exit(1)}
 })

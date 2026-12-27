@@ -35,7 +35,14 @@ countries='germany japan egypt brazil india norway mexico morocco'.split()
 for country in countries:
  for suffix in ['-craft.glb','.webp']+['-'+g+'.glb' for g in ('science_fiction','fantasy','neutral','historical','contemporary')]:
   if not (sets/(country+suffix)).is_file():raise SystemExit('Missing studio: '+country+suffix)
-for name in ['archive']+countries:
+for n in ['crypt','ofrenda']:
+ assert (sets/(n+'.png')).is_file()
+for n in ['Veyra.glb','Phoenix.glb','Varek.glb','hand_landmarker.task','pose_landmarker_lite.task','face_landmarker.task','hand-ik.js','memorial-stages.js']:
+ assert (app/'web'/n).is_file(),n
+for n in ['Kim_Vocal_2.onnx','vocal-dml/onnxruntime','vocal-runtime/onnxruntime']:
+ assert (app/'models'/n).exists(),n
+shutil.copy2(src/'WAV-Hinweise.txt',dest)
+for name in ['archive','crypt','ofrenda']+countries:
  if not (sets/('thumb-'+name+'.webp')).is_file():raise SystemExit('Missing thumbnail: '+name)
 shutil.copy2(src/'Studio-Hinweise.txt',dest)
 shutil.copy2(root/'LIESMICH.txt',dest)

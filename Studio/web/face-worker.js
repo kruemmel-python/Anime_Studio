@@ -19,7 +19,7 @@ self.onmessage=async({data})=>{
   }
   ctx.drawImage(frame,0,0)
   const r=model.detectForVideo(canvas,time)
-  postMessage({time,token,eyes:eyePoints(r.faceLandmarks?.[0]),aspect:canvas.width/canvas.height,matrix:r.facialTransformationMatrixes?.[0]?.data,scores:r.faceBlendshapes?.[0]?.categories})
+  postMessage({time,token,chin:r.faceLandmarks?.[0]?.[152],eyes:eyePoints(r.faceLandmarks?.[0]),aspect:canvas.width/canvas.height,matrix:r.facialTransformationMatrixes?.[0]?.data,scores:r.faceBlendshapes?.[0]?.categories})
  }catch(e){postMessage({error:e.message})}
  finally{data.frame?.close()}
 }

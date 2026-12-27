@@ -1,0 +1,51 @@
+WAV-Dateien und Mundsteuerung
+
+KRYTH.exe starten, WAV-Datei wählen und die Analyse abwarten.
+Die erste Analyse läuft lokal mit DirectML auf der Grafikkarte, bei Bedarf
+auf der CPU. Fortschritt und verwendeter Prozessor erscheinen im WAV-Bereich.
+Die Analysewerte bleiben pro Dateiinhalt und Modus im lokalen Profil unter
+wav-cache/v1 gespeichert. Umbenennen ist möglich. Ändert sich der Inhalt,
+wird neu analysiert. Eine Kopie der WAV wird dabei nicht gespeichert.
+„Neu analysieren“ überspringt den Speicher. Erst nach erfolgreichem Abschluss
+ersetzt die neue Analyse die bisherigen Werte. Bei einem Wechsel zu einer
+anderen Datei werden ausstehende Antworten für die alte Datei ignoriert.
+Der komplette Mix bleibt bei der Wiedergabe und im bestehenden Aufnahmeweg erhalten.
+Die Pegelanzeige zeigt den Mix, die Mundsteuerung nutzt im Musikmodus die Stimme.
+
+Automatisch · Musik erkennen
+Erkennt Musik, Gesang und Sprache abschnittsweise. Bei sicher erkannter Sprache
+bleibt die bisherige Mundsteuerung erhalten. Bei Musik und unklaren Abschnitten
+wird die Stimme getrennt ausgewertet. Das Bild folgt der Position im Player.
+
+Musik · nur Stimme
+Für Songs, Rap, Gesang und Sprache über Musik. Erzwingt die Trennung für die
+gesamte Datei. Die Kamera kann weiter Kopf und Augen steuern. Während der
+gefilterten Wiedergabe lösen Kamera und Mix kein automatisches Lachen aus.
+Musikinstrumente mit stimmähnlichem Klang können durchkommen, sehr leise
+Stimmen können verloren gehen. Jeder Modus verwendet seinen eigenen Speicher.
+
+Sprache · Originalpegel
+Für reine Sprachaufnahmen ohne Wartezeit. Der Mix steuert den Mund direkt.
+
+Technik
+YAMNet (vorhanden), MDX Kim Vocal 2 und ONNX Runtime CPU 1.23.2 für Python 3.11.
+Modellquelle https://github.com/TRvlvr/model_repo/releases/download/all_public_uvr_models/Kim_Vocal_2.onnx
+SHA256 ce74ef3b6a6024ce44211a07be9cf8bc6d87728cc852a68ab34eb8e58cde9c8b
+Parameter https://raw.githubusercontent.com/TRvlvr/application_data/main/mdx_model_data/model_data.json
+DirectML https://pypi.org/project/onnxruntime-directml/1.23.0/
+Hinweise für DirectML unter models/vocal-dml/onnxruntime.
+Auf diesem Rechner wird mit models/vocal-dml/adapter1 die zweite GPU gewählt.
+CPU https://pypi.org/project/onnxruntime/1.23.2/
+Lizenz und Drittanbieterhinweise der Runtime unter models/vocal-runtime/onnxruntime.
+Vor Weitergabe die Nutzungsbedingungen des separaten Modells prüfen.
+
+Kopfbewegung zur Musik
+Im WAV-Bereich „Automatisch“ oder „Musik · nur Stimme“ verwenden. Die Auswahl
+„Kopfbewegung aus“ öffnet die Bewegungen. „Rock · Headbanging“ folgt
+jedem erkannten Schlag. „Ballade · Wiegen“ verteilt eine Pendelbewegung über
+vier Schläge. Stärke und Auswahl lassen sich während der Wiedergabe ändern.
+Das angezeigte Tempo ist eine Schätzung. Bei leisen Passagen und Pausen wird
+die Bewegung abgeschwächt. „Sprache · Originalpegel“ überspringt die Taktanalyse.
+„Metal · Doppeltakt“ führt zwei kurze Kopfbewegungen je Schlag aus. Bei
+„Kuschel · Liegende Acht“ beschreibt die Blickrichtung in acht Schlägen zwei
+seitliche Schleifen mit einer Kreuzung in der Mitte. Es wird keine Spur gezeichnet.

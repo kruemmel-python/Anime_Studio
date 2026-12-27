@@ -89,12 +89,61 @@ export async function loadGuest(loader,entry){
   bones[id].position.set(p.x+x/250,p.y+y/250,p.z+z/250)
  }
  g.computeBoundingBox()
- const star=file.endsWith('3034'),hood=file.endsWith('3417')
+ const star=file.endsWith('3034'),hood=file.endsWith('3417'),doll=file.endsWith('3706')
+ const pitchAxis=new T.Vector3(1,0,0),dollPivot=new T.Vector3(0,-16,41),pivotDelta=new T.Vector3()
  const cx=(ax+bx)/2-150,span=neck-top
  if(file.endsWith('4054'))m.color.multiplyScalar(1.7)
  const influence=new Float32Array(g.attributes.position.count)
  const ids=mesh.skeleton.bones.map(b=>b.name.startsWith('Lid'))
  const {skinIndex,skinWeight}=g.attributes
+ if(doll){
+  // Keep the skull and stitched lower lip together. The original neck fade
+  // crosses the cheek and bow; transfer only the residual Fixed influence.
+  const fixed=mesh.skeleton.bones.indexOf(bones.Fixed),head=mesh.skeleton.bones.indexOf(bones.Head)
+  const bowMask=new Uint8Array(await (await fetch(new URL('./doll-bow.bin',import.meta.url))).arrayBuffer())
+  const pos=g.attributes.position
+  if(bowMask.length!==pos.count)throw Error('Gewichte der Voodoo-Puppe passen nicht zum Modell')
+  for(let i=0;i<pos.count;i++){
+   const x=150+250*pos.getX(i),y=300-250*pos.getY(i),z=250*pos.getZ(i)
+   // The shoulder pin and sleeve must never inherit head or jaw rotation.
+   if(bowMask[i]===255){
+    skinIndex.setXYZW(i,fixed,0,0,0)
+    skinWeight.setXYZW(i,1,0,0,0)
+    continue
+   }
+   if(bowMask[i]){
+    const pin=bowMask[i]/255
+    let slot=0
+    for(let k=0;k<4;k++){
+     if(skinIndex.getComponent(i,k)===fixed){slot=k;break}
+     if(skinWeight.getComponent(i,k)<skinWeight.getComponent(i,slot))slot=k
+    }
+    const add=skinWeight.getComponent(i,slot)*(1-pin)
+    for(let k=0;k<4;k++)skinWeight.setComponent(i,k,skinWeight.getComponent(i,k)*(1-pin))
+    skinIndex.setComponent(i,slot,fixed)
+    skinWeight.setComponent(i,slot,add+pin)
+    continue
+   }
+   if(x>=199||y>=221)continue
+   const bow=T.MathUtils.smoothstep(z,11,22)*T.MathUtils.smoothstep(y+.08*(x-140),204,212)
+   const follow=(1-T.MathUtils.smoothstep(y,203,221))*(1-bow)*(1-T.MathUtils.smoothstep(x,191,199))
+   let anchor=-1,target=-1,empty=-1
+   for(let k=0;k<4;k++){
+    const id=skinIndex.getComponent(i,k)
+    if(!skinWeight.getComponent(i,k))empty=k
+    else if(id===fixed)anchor=k
+    else if(id===head)target=k
+   }
+   if(anchor<0)continue
+   const w=skinWeight.getComponent(i,anchor)
+   if(follow===1){skinIndex.setComponent(i,anchor,head);continue}
+   if(target<0)target=empty
+   if(target<0)continue
+   skinIndex.setComponent(i,target,head)
+   skinWeight.setComponent(i,target,skinWeight.getComponent(i,target)+w*follow)
+   skinWeight.setComponent(i,anchor,w*(1-follow))
+  }
+ }
  for(let i=0;i<influence.length;i++){
   for(let k=0;k<4;k++)if(ids[skinIndex.getComponent(i,k)])influence[i]+=skinWeight.getComponent(i,k)
  }
@@ -180,15 +229,20 @@ export async function loadGuest(loader,entry){
   u.expression.set(lids[0],lids[1],v('browRaise'),smile)
   u.voice.set(jaw,round*cfg.purse,seal,cfg.kind==='muzzle'?1:cfg.kind==='skull'?-1:0)
   angles.setFromQuaternion(q,'YXZ')
-  const limit=star?.17:hood?.21:.44
+  const limit=star?.17:hood?.21:doll?.32:.44
   angles.set(limit*Math.tanh(.75*angles.x/limit)-(laugh?.055*jaw:0),limit*1.25*Math.tanh(.8*angles.y/(limit*1.25)),limit*.82*Math.tanh(.8*angles.z/(limit*.82)),'YXZ')
   bones.Head.quaternion.setFromEuler(angles)
-  move('Head',lateral/unit*(star?.28:.65),0,0)
+  if(doll){
+   // Shift the pitch pivot towards the jaw without moving the staff or torso.
+   pivotDelta.copy(dollPivot).applyAxisAngle(pitchAxis,angles.x)
+   move('Head',lateral/unit*.5,dollPivot.y-pivotDelta.y,dollPivot.z-pivotDelta.z)
+  }else move('Head',lateral/unit*(star?.28:.65),0,0)
  },dispose(){
   scene.traverse(o=>{if(o.isMesh&&o!==mesh){o.skeleton?.dispose();o.geometry.dispose();o.material.dispose()}})
   mesh.skeleton.dispose();g.dispose();for(const t of new Set(Object.values(m)))if(t?.isTexture){t.dispose();t.source.data?.close?.()}
   m.dispose()
  }}
 }
+
 
 
