@@ -1,0 +1,66 @@
+Metadata-Version: 2.4
+Name: ai-edge-litert
+Version: 2.5.0
+Summary: LiteRT is for mobile and embedded devices.
+Home-page: https://developers.google.com/edge/litert
+Author: Google AI Edge Authors
+Keywords: litert tflite tensorflow tensor machine learning
+Classifier: Development Status :: 5 - Production/Stable
+Classifier: Intended Audience :: Developers
+Classifier: Intended Audience :: Education
+Classifier: Intended Audience :: Science/Research
+Classifier: License :: OSI Approved :: Apache Software License
+Classifier: Programming Language :: Python :: 3
+Classifier: Programming Language :: Python :: 3.11
+Classifier: Programming Language :: Python :: 3.12
+Classifier: Programming Language :: Python :: 3.13
+Classifier: Programming Language :: Python :: 3.14
+Classifier: Topic :: Scientific/Engineering
+Classifier: Topic :: Scientific/Engineering :: Mathematics
+Classifier: Topic :: Scientific/Engineering :: Artificial Intelligence
+Classifier: Topic :: Software Development
+Classifier: Topic :: Software Development :: Libraries
+Classifier: Topic :: Software Development :: Libraries :: Python Modules
+Requires-Python: >=3.11
+Description-Content-Type: text/plain
+License-File: LICENSE
+Requires-Dist: backports.strenum
+Requires-Dist: flatbuffers
+Requires-Dist: numpy>=1.23.2
+Requires-Dist: tqdm
+Requires-Dist: typing-extensions
+Requires-Dist: protobuf
+Requires-Dist: ml_dtypes
+Provides-Extra: npu-intel
+Requires-Dist: ai-edge-litert-sdk-intel==2.5.0; extra == "npu-intel"
+Provides-Extra: npu-qualcomm
+Requires-Dist: ai-edge-litert-sdk-qualcomm==2.5.0; extra == "npu-qualcomm"
+Provides-Extra: npu-mediatek
+Requires-Dist: ai-edge-litert-sdk-mediatek==2.5.0; extra == "npu-mediatek"
+Provides-Extra: npu-google-tensor
+Requires-Dist: ai-edge-litert-sdk-google-tensor==2.5.0; extra == "npu-google-tensor"
+Provides-Extra: npu-apple-coreai
+Requires-Dist: ai-edge-litert-sdk-apple-coreai==2.5.0; (((sys_platform == "darwin" and platform_machine == "arm64") or (sys_platform == "linux" and platform_machine == "x86_64")) and python_version >= "3.11") and extra == "npu-apple-coreai"
+Provides-Extra: npu-sdk
+Requires-Dist: ai-edge-litert-sdk-intel==2.5.0; ((sys_platform == "linux" or sys_platform == "win32") and (platform_machine == "x86_64" or platform_machine == "AMD64")) and extra == "npu-sdk"
+Requires-Dist: ai-edge-litert-sdk-qualcomm==2.5.0; ((sys_platform == "linux" and (platform_machine == "x86_64" or platform_machine == "aarch64" or platform_machine == "arm64")) or (sys_platform == "win32" and platform_machine == "ARM64")) and extra == "npu-sdk"
+Requires-Dist: ai-edge-litert-sdk-mediatek==2.5.0; (sys_platform == "linux" and platform_machine == "x86_64") and extra == "npu-sdk"
+Requires-Dist: ai-edge-litert-sdk-google-tensor==2.5.0; (sys_platform == "linux" and platform_machine == "x86_64") and extra == "npu-sdk"
+Provides-Extra: model-utils
+Requires-Dist: lark; extra == "model-utils"
+Requires-Dist: xdsl<0.37.0,>=0.28.0; extra == "model-utils"
+Dynamic: author
+Dynamic: classifier
+Dynamic: description
+Dynamic: description-content-type
+Dynamic: home-page
+Dynamic: keywords
+Dynamic: license-file
+Dynamic: provides-extra
+Dynamic: requires-dist
+Dynamic: requires-python
+Dynamic: summary
+
+LiteRT is the official solution for running machine learning models on mobile
+and embedded devices. It enables on-device machine learning inference with low
+latency and a small binary size on Android, iOS, and other operating systems.

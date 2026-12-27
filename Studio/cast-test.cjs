@@ -1,0 +1,13 @@
+const {app,BrowserWindow,ipcMain}=require('electron'),fs=require('fs'),path=require('path')
+app.setPath('userData',path.resolve('test-profile-cast'))
+app.whenReady().then(()=>{
+ const w=new BrowserWindow({width:1440,height:940,autoHideMenuBar:true,show:false,webPreferences:{backgroundThrottling:false,preload:path.resolve('cast-bridge.cjs')}})
+ w.webContents.on('did-finish-load',()=>{const [a,b]=w.getContentSize();w.webContents.setZoomFactor(Math.min(1,b/780,a/1100))})
+ ipcMain.handle('preview',async()=>{const pic=await w.webContents.capturePage();fs.writeFileSync('cast-window.png',pic.resize({width:1060}).toPNG())})
+ ipcMain.handle('status',()=>({ready:true,test:true,castTest:true}))
+ ipcMain.handle('picture',(_,n,data)=>fs.writeFileSync('guest'+Number(n)+'.png',Buffer.from(data.split(',')[1],'base64')))
+ ipcMain.handle('snapshot',()=>app.quit())
+ w.webContents.on('console-message',e=>fs.appendFileSync('guest.log',e.message.slice(0,1700)+'\n'))
+ w.loadFile('web/index.html')
+ setTimeout(()=>app.quit(),100000)
+})

@@ -1,0 +1,133 @@
+{
+  "id": 8,
+  "name": "Schneetiger",
+  "bones": {
+    "Fixed": 218967,
+    "Head": 127518,
+    "Eye_R": 3997,
+    "LidUpper_R": 3073,
+    "LidLower_R": 2553,
+    "Brow_R": 2001,
+    "Cheek_R": 3713,
+    "Eye_L": 4359,
+    "LidUpper_L": 3385,
+    "LidLower_L": 2857,
+    "Brow_L": 2077,
+    "Cheek_L": 3732,
+    "Jaw": 2061,
+    "LipUpper": 1000,
+    "LipLower": 1173,
+    "Corner_R": 1079,
+    "Corner_L": 992,
+    "Nose": 1999,
+    "UpperTeeth": 880,
+    "LowerTeeth": 880,
+    "TongueRoot": 757,
+    "TongueTip": 757
+  },
+  "audit": {
+    "profile": "desktop",
+    "triangle_budget": 150000,
+    "triangles": 506518,
+    "objects": [
+      {
+        "object": "GuestSurface",
+        "triangles": 498606,
+        "quality": {
+          "object": "GuestSurface",
+          "vertices": 324142,
+          "faces": 498470,
+          "boundary_edges": 143770,
+          "nonmanifold_edges_excluding_boundary": 0,
+          "degenerate_faces": 0,
+          "loose_vertices": 0,
+          "weighted_vertices": 324142,
+          "total_vertices": 324142
+        },
+        "issues": []
+      },
+      {
+        "object": "OralCavity",
+        "triangles": 2944,
+        "quality": {
+          "object": "OralCavity",
+          "vertices": 1793,
+          "faces": 1520,
+          "boundary_edges": 612,
+          "nonmanifold_edges_excluding_boundary": 0,
+          "degenerate_faces": 0,
+          "loose_vertices": 0,
+          "weighted_vertices": 1793,
+          "total_vertices": 1793
+        },
+        "issues": []
+      },
+      {
+        "object": "Maxilla",
+        "triangles": 1728,
+        "quality": {
+          "object": "Maxilla",
+          "vertices": 880,
+          "faces": 960,
+          "boundary_edges": 0,
+          "nonmanifold_edges_excluding_boundary": 0,
+          "degenerate_faces": 0,
+          "loose_vertices": 0,
+          "weighted_vertices": 880,
+          "total_vertices": 880
+        },
+        "issues": []
+      },
+      {
+        "object": "Mandible",
+        "triangles": 1728,
+        "quality": {
+          "object": "Mandible",
+          "vertices": 880,
+          "faces": 960,
+          "boundary_edges": 0,
+          "nonmanifold_edges_excluding_boundary": 0,
+          "degenerate_faces": 0,
+          "loose_vertices": 0,
+          "weighted_vertices": 880,
+          "total_vertices": 880
+        },
+        "issues": []
+      },
+      {
+        "object": "Tongue",
+        "triangles": 1512,
+        "quality": {
+          "object": "Tongue",
+          "vertices": 758,
+          "faces": 792,
+          "boundary_edges": 0,
+          "nonmanifold_edges_excluding_boundary": 0,
+          "degenerate_faces": 0,
+          "loose_vertices": 0,
+          "weighted_vertices": 758,
+          "total_vertices": 758
+        },
+        "issues": []
+      }
+    ],
+    "issues": [
+      {
+        "object": "scene",
+        "issue": "triangle_budget_exceeded"
+      }
+    ],
+    "passed": false
+  },
+  "source": {
+    "object": "texture_pbr_v128",
+    "vertices": 324727,
+    "faces": 499664,
+    "boundary_edges": 143886,
+    "nonmanifold_edges_excluding_boundary": 0,
+    "degenerate_faces": 0,
+    "loose_vertices": 0,
+    "weighted_vertices": 0,
+    "total_vertices": 324727
+  }
+}

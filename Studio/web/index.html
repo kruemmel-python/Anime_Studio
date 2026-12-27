@@ -1,0 +1,54 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><title>KRYTH · Podcast-Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';connect-src 'self' blob: data:">
+<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script><script src="../node_modules/lucide/dist/umd/lucide.min.js"></script></head>
+<body><header><div class="brand"><svg width="35" height="36" viewBox="0 0 36 36" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M3 16v5m6-11v17m6-22v25m6-18v12m6-16v19m6-12v5"/></svg>KRYTH</div><span class="divider"></span><span class="subtitle">Podcast-Studio</span><div class="grow"></div><span id="status"><i class="dot"></i><span>Verbinde …</span></span><div id="camera"><button id="camToggle" aria-pressed="false" title="Webcam ein oder aus (C)"><i data-lucide="video"></i><span id="camLabel">Webcam aus</span></button><button id="settings" title="Kameraeinstellungen"><i data-lucide="chevron-down"></i></button>
+<section id="camOptions" hidden><h2>Gesichtssteuerung<span class="grow"></span><button id="hideCam">×</button></h2>
+<div id="persona" role="status" style="color:#83e5cd;font-size:13px;margin:6px 0 10px"></div>
+<select id="camDevice"  aria-label="Kamera auswählen"><option value="">Standardkamera</option></select>
+<button id="calibrate" disabled><i data-lucide="focus"></i>Neutralposition setzen (N)</button>
+<button id="fitStart"><i data-lucide="scan-face"></i>Geführte Kalibrierung</button>
+<button id="fitEyes">Nur Augen kalibrieren</button>
+<button id="fitWink">Zwinkern links und rechts</button>
+<button id="fitSpeech">Sprache und Lachen justieren</button>
+<button id="fitReset" hidden>Profil zurücksetzen</button>
+<label>Bewegung spiegeln<input id="mirror" type="checkbox" checked></label>
+<div class="line">Kopfbewegung<output id="gainLabel">100 %</output></div><input id="camGain" aria-label="Kopfbewegung" type="range" min="30" max="170" value="100" style="--pct:50%" oninput="document.getElementById('gainLabel').textContent=this.value+' %';this.style.setProperty('--pct',(this.value-30)/1.4+'%')">
+<div class="line">Mundabgleich<output id="alignLabel">0 ms</output></div>
+<input id="align" aria-label="Mundabgleich" type="range" min="-180" max="180" step="5" value="0">
+<div style="font-size:12px;color:#c3bdce">Minus verzögert den Kameramund, Plus die Sprachlaute.</div>
+<div class="line">Tonkorrektur · Aufnahme<output id="syncLabel">0 ms</output></div>
+<input id="syncOffset" aria-label="Tonkorrektur in Millisekunden" type="range" min="-250" max="250" step="5" value="0">
+<div style="display:flex;justify-content:space-between;font-size:12px;color:#c3bdce"><span>Ton früher</span><span>Ton später</span></div>
+<p id="camInfo">Neutral in die Kamera schauen. Nur die Figur erscheint in der Aufnahme.</p></section></div><button id="help" title="Tastaturbelegung"><i data-lucide="keyboard"></i></button><button id="record" disabled><b></b><span>Aufnahme starten</span></button></header>
+<main><section class="left"><div id="view"><div id="castStatus" hidden role="status"></div><div id="loading">Lumin-Khar wird geladen …</div>
+<div class="overlay"><span class="tag"><i class="dot"></i><span id="tagtext">Vorschau</span></span><span id="time">00:00:00</span><div class="grow"></div><button id="full" title="Bühne maximieren"><i data-lucide="maximize"></i></button></div>
+<div class="viewbottom"><div class="name"><select id="character" title="Figur wechseln" aria-label="Figur wechseln"><option value="">Varek</option></select><small><i data-lucide="map-pin"></i> Archiv von Lumin-Khar</small></div><div class="cams"><button data-cam="0" title="Nahaufnahme (1)"><i data-lucide="scan-face"></i>Nah</button><button class="on" data-cam="1" title="Halbnah (2)"><i data-lucide="user-round"></i>Halbnah</button><button data-cam="2" title="Totale (3)"><i data-lucide="person-standing"></i>Totale</button></div><button id="reset" title="Position und Kamera zurücksetzen (R)"><i data-lucide="rotate-ccw"></i></button></div></div>
+<section class="panel acts"><h2><i data-lucide="drama"></i>Aktionen<span class="grow"></span><span id="action">Ruhe</span></h2><div id="tiles"></div>
+<div id="guestHelp" hidden>Nur Kopf und Gesicht · Körper bleibt in Ruhe</div><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Bewegen <em></em><kbd>⇧</kbd> Laufen <em></em><kbd>Q</kbd><kbd>E</kbd> Drehen <em></em><kbd>Leertaste</kbd> Springen</div></section></section>
+<aside><section class="panel audio"><h2><i data-lucide="audio-lines"></i>Audioquelle</h2>
+<div class="tabs"><button class="on" id="mic"><i data-lucide="mic"></i>Mikrofon</button><button id="wav"><i data-lucide="file-audio"></i>WAV-Datei</button></div>
+<div id="micro"><select id="device" aria-label="Eingabegerät"><option value="">Standardmikrofon</option></select><button class="primary" id="listen"><i data-lucide="mic"></i><span>Mikrofon aktivieren</span></button></div>
+<div id="file" hidden><input type="file" accept=".wav,audio/wav" id="upload" hidden><button id="choose"><i data-lucide="folder-open"></i><span>WAV auswählen</span></button><div class="player"><button id="play" disabled>▶</button><input id="seek" type="range" min="0" max="1" value="0" step=".01"><small id="duration">0:00</small></div></div>
+<div class="line">Eingangspegel<output id="db">−∞ dB</output></div><div id="meter"></div><div id="hint" role="status"></div></section>
+<section class="panel face"><h2><i data-lucide="scan-face"></i>Automatische Mimik</h2>
+<label><span>Sprachbewegungen</span><input id="lips" type="checkbox" checked></label>
+<label><span>Lachen erkennen</span><input id="laugh" type="checkbox" checked></label>
+<div class="line">Ausdrucksstärke<output id="value">75 %</output></div><input id="power" type="range" min="0" max="100" value="75" aria-label="Ausdrucksstärke"></section>
+<section class="panel transcript"><h2><i data-lucide="captions"></i>Live-Transkript<div class="grow"></div><button title="Text kopieren" id="copy"><i data-lucide="copy"></i></button><button title="Text leeren" id="clear"><i data-lucide="trash-2"></i></button></h2>
+<div id="words" data-empty="Gesprochener Text erscheint hier …"></div><footer><i data-lucide="languages"></i>Deutsch<span class="grow"></span><span id="detected">Kein Signal</span></footer></section>
+</aside></main>
+<dialog id="fit" aria-labelledby="fitTitle">
+<div id="fitName" style="color:#83e5cd;margin-bottom:8px"></div><div id="fitStep"></div><h2 id="fitTitle"></h2>
+<p id="fitText"></p><progress id="fitBar" max="1" value="0"></progress>
+<div id="fitInfo" aria-live="polite"></div>
+<button id="fitSkip" hidden>Mit bisherigen Werten weiter</button>
+<div class="line"><button id="fitCancel">Abbrechen</button><button id="fitRetry">Wiederholen</button><button id="fitSave" hidden>Profil speichern</button></div>
+</dialog>
+<dialog id="guide"><h2>Studiosteuerung<button id="close">✕</button></h2>
+<p>Die Auswahl links unten wechselt die Figur. Körperaktionen sind nur bei Varek verfügbar.</p><p>W A S D · Bewegen &nbsp; / &nbsp; Umschalt halten · Laufen<br>Q und E · Drehen &nbsp; / &nbsp; Leertaste · Springen<br>R · Zurück zur Markierung &nbsp; / &nbsp; Esc · Aktion beenden</p>
+<p>1 bis 3 · Kamera &nbsp; / &nbsp; F · Große Vorschau<br>Ziehen · Kamera schwenken &nbsp; / &nbsp; Mausrad · Zoom</p>
+<p>L · Lachen &nbsp; / &nbsp; G · Warnen &nbsp; / &nbsp; I · Untersuchen<br>T · Vierteldrehung &nbsp; / &nbsp; P · Sprechprobe</p>
+<p>C · Webcam ein / aus &nbsp; / &nbsp; N · Neutralposition setzen</p><p>M · Mikrofon an / aus &nbsp; / &nbsp; K · WAV starten / pausieren<br>Strg + Umschalt + R · Aufnahme starten / stoppen</p>
+<small>Die Aufnahme enthält das Bühnenbild und die gewählte Audioquelle. Beim Stoppen als WebM speichern. Das Mikrofon wird nicht auf die Lautsprecher gelegt. Alle Erkennungsmodelle laufen lokal.</small></dialog>
+<script type="module" src="app.js"></script></body></html>
+

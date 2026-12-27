@@ -1,0 +1,411 @@
+import {selectProfile} from './calibration.js'
+import {cast,loadGuest} from './cast.js'
+import {bindNeck} from './neck.js'
+import {trackedPose,lateralOffset,cameraSetup,driveFace,restoreHead,cameraTest,scenarioTest} from './camera.js'
+import * as T from 'three'
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
+import {frameReady,setupAudio,audioState,loadWav,isRecording} from './sound.js'
+const $=id=>document.getElementById(id)
+const buttons=[['Idle','Ruhe','wind','Esc'],['Laugh','Lachen','laugh','L'],['Emote','Warnen','hand','G'],['Investigate','Analysieren','scan-line','I'],['Turn','Drehen','rotate-cw','T'],['SpeechDemo','Sprechprobe','speech','P']]
+const names={Walk:'Gehen',Run:'Laufen',Jump:'Sprung'}
+for(const [id,title,icon,key] of buttons){
+ names[id]=title
+ const b=document.createElement('button');b.dataset.act=id
+ b.innerHTML='<i data-lucide="'+icon+'"></i>'+title+'<kbd>'+key+'</kbd>'
+ $('tiles').append(b)
+}
+lucide.createIcons()
+$('help').onclick=()=>$('guide').showModal();$('close').onclick=()=>$('guide').close()
+const stage=$('view')
+$('full').onclick=()=>stage.classList.toggle('big')
+let test=false
+async function start(){
+ test=(await studio.status()).test
+ const renderer=new T.WebGLRenderer({antialias:true,alpha:false,powerPreference:'high-performance',preserveDrawingBuffer:false})
+ renderer.setPixelRatio(1)
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
+ const canvas=renderer.domElement;stage.append(canvas)
+ const world=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.02,60)
+ world.background=new T.Color(0x0b1626)
+ const loader=new GLTFLoader()
+ const [figure,room]=await Promise.all(['Varek','Archiv'].map(n=>loader.loadAsync('./'+n+'.glb')))
+ const anchor=new T.Group();anchor.add(figure.scene);world.add(room.scene,anchor)
+ const faces=[],nal=[]
+ // The closed GLB eyelids leave a narrow strip of retina. Shade it as the lid seam.
+ const lids={value:new T.Vector2()}
+ function eyelidMaterial(material){
+  material.onBeforeCompile=shader=>{
+   shader.uniforms.lids=lids
+   shader.vertexShader='uniform vec2 lids; varying float lid;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+    '#include <begin_vertex>\n lid = position.x > 0.0 ? lids.x : lids.y;')
+   shader.fragmentShader='varying float lid;\n'+shader.fragmentShader.replace('#include <emissivemap_fragment>',`
+    #include <emissivemap_fragment>
+    float shut=smoothstep(0.78,0.98,lid);
+    totalEmissiveRadiance*=1.0-shut;
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(0.009,0.016,0.025),shut);
+   `)
+  }
+ }
+ figure.scene.traverse(o=>{
+  if(!o.isMesh)return
+  o.frustumCulled=false
+  if(o.morphTargetDictionary?.nasalFlare!==undefined)faces.push(o)
+  const m=o.material
+  if('transmission' in m)m.transmission=0
+  if(m.name==='Facettenretina')eyelidMaterial(m)
+  if(m.name==='Nal')nal.push(m)
+ })
+ if(!faces.length)throw Error('Mimikkontrollen fehlen')
+ room.scene.traverse(o=>{if(o.isMesh){let m=o.material;if('transmission' in m)m.transmission=0;m.color.multiplyScalar(1.85)}})
+ world.add(new T.HemisphereLight(0xd8eaff,0x6977be,1.08))
+ function sun(c,x,y,z,intensity){const l=new T.DirectionalLight(c,intensity);l.position.set(x,y,z);world.add(l)}
+ sun(0xffead5,2,4,4,2.1);sun(0x87bdff,-4,1,2,1.1);sun(0x86ebff,-1,2,-3,3.8)
+ const light=new T.PointLight(0xd3c0ff,1.5,3);light.position.set(1,2,.75);world.add(light)
+ const mixer=new T.AnimationMixer(figure.scene),actions={},morph={}
+ for(const clip of figure.animations){
+  let id=clip.name.replace('Varek_','')
+  const facial=clip.tracks.find(t=>t.name.endsWith('morphTargetInfluences'))
+  if(facial)morph[id]=facial.createInterpolant()
+  clip.tracks=clip.tracks.filter(t=>!t.name.endsWith('morphTargetInfluences')&&!/^Krythar\.(position|quaternion)$/.test(t.name))
+  if(clip.tracks.length)actions[id]=mixer.clipAction(clip)
+ }
+ const lookup=faces[0].morphTargetDictionary
+ console.log('Szene',faces.length,Object.keys(actions).join(','),Object.keys(morph).join(','))
+ let yaw=.08,tilt=.03,zoom=1,cam=1,dist=1.65,target=1.69,heading=0,mode='',next='',remaining=0,old,clock=0,started=0,camShift=0
+ const down=new Set(),soft=new Float32Array(22),weights=new Float32Array(22)
+ const eyes=['L','R'].map(side=>({blink:lookup['blink.'+side],squint:lookup['squint.'+side],until:0}))
+ const mix=(a,b,k)=>a+(b-a)*k
+ let guest=null,side=0
+ const picker=$('character'),message=$('castStatus')
+ for(const [index,[name]] of cast.entries())picker.add(new Option(name,String(index)))
+ async function changeCharacter(value){
+  if(picker.disabled)return
+  picker.disabled=true;message.hidden=false
+  message.textContent='Figur wird geladen …'
+  try{
+   const nextGuest=value===''?null:await loadGuest(loader,cast[Number(value)])
+   if(guest){world.remove(guest.scene);guest.dispose()}
+   guest=nextGuest
+   selectProfile(...(guest?[cast[Number(value)][1],guest.name]:[]))
+   soft.fill(0)
+   if(guest)world.add(guest.scene)
+   anchor.visible=!guest
+   document.body.classList.toggle('guest',!!guest)
+   $('guestHelp').hidden=!guest
+   reset();anchor.rotation.y=0;picker.value=value
+   ;[target,dist,side]=guest?guest.frame(cam):[1.668,1.88,0]
+   message.hidden=true
+  }catch(e){
+   console.error('Figur',e.message)
+   message.textContent='Figur konnte nicht geladen werden.'
+   picker.value=guest?String(cast.findIndex(c=>c[0]===guest.name)):''
+  }finally{picker.disabled=false;picker.blur()}
+ }
+ picker.onchange=()=>changeCharacter(picker.value)
+ function select(i){
+  cam=i;zoom=1;tilt=.03;yaw=i===2?.06:.08
+  document.querySelectorAll('[data-cam]').forEach(b=>b.classList.toggle('on',+b.dataset.cam===i))
+ }
+ for(const b of document.querySelectorAll('[data-cam]'))b.onclick=()=>select(+b.dataset.cam)
+ function swap(id){
+  if(mode===id)return
+  mode=id;started=clock
+  const act=actions[guest||id==='SpeechDemo'?'Idle':id]
+  if(old!==act){
+   old?.fadeOut(.16)
+   act.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).fadeIn(.16).play()
+   if(!['Idle','Walk','Run','SpeechDemo'].includes(id)){act.setLoop(T.LoopOnce,1);act.clampWhenFinished=true}
+   old=act
+  }
+  $('action').textContent=names[id]
+  document.querySelectorAll('[data-act]').forEach(b=>b.classList.toggle('active',b.dataset.act===id))
+ }
+ let liveLaugh=false
+ function automatic(id){
+  if(mode!=='SpeechDemo'&&mode!=='Laugh')perform(id,true)
+ }
+ function perform(id,automaticAction=false){
+  liveLaugh=id==='Laugh'&&automaticAction
+  if(guest&&!['Idle','Laugh','SpeechDemo'].includes(id))return
+  if(id==='Idle'){remaining=0;next='';down.clear();swap('Idle');return}
+  if(mode===id){started=clock;if(!guest&&actions[id])actions[id].reset().play()}
+  next=id;remaining=id==='SpeechDemo'?morph.SpeechDemo.parameterPositions.at(-1):actions[id].getClip().duration;swap(id)
+ }
+ function reset(){
+  perform('Idle');anchor.position.set(0,0,0);heading=0;select(1)
+ }
+ $('reset').onclick=reset
+ document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>perform(b.dataset.act))
+ const commands={KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
+ window.onkeydown=e=>{
+  if($('guide').open||$('fit').open)return
+  let c=e.code
+  if(e.ctrlKey&&e.shiftKey&&c==='KeyR'){e.preventDefault();if(!e.repeat)$('record').click();return}
+  if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return
+  if(c==='Space')e.preventDefault()
+  down.add(c);if(e.repeat)return
+  if(commands[c])perform(commands[c])
+  if(c==='Escape'){stage.classList.remove('big');perform('Idle')}
+  if(/^Digit[123]$/.test(c))select(+c[5]-1)
+  if(c==="KeyC")document.getElementById("camToggle").click()
+  if(c==="KeyN")document.getElementById("calibrate").click()
+  if(c==="KeyR")reset()
+  if(c==='KeyF')$('full').click()
+  if(c==='KeyM')$('listen').click()
+  if(c==='KeyK')$('play').click()
+ }
+ window.onkeyup=e=>down.delete(e.code)
+ window.onblur=()=>down.clear()
+ document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.blur()})
+ canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
+ canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw-=e.movementX*.006;tilt=T.MathUtils.clamp(tilt+e.movementY*.004,-.38,.55)}}
+ canvas.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.64,1.7)
+ const press=k=>Number(!guest&&down.has(k))
+ function animate(now){
+  const dt=Math.min(.18,(now-last)/1000);last=now;clock+=dt
+  const signal=audioState(now)
+  let x=press('KeyD')-press('KeyA'),z=press('KeyW')-press('KeyS'),moving=x||z,fast=down.has('ShiftLeft')||down.has('ShiftRight')
+  heading+=(press('KeyQ')-press('KeyE'))*dt*2.35
+  if(remaining>0){
+   remaining-=dt
+   if(mode==='Turn')heading+=Math.PI/2*dt/actions.Turn.getClip().duration
+   if(remaining<=0)next=''
+  }
+  if(moving&&mode!=='Jump'){next='';remaining=0}
+  swap(next||(moving?(fast?'Run':'Walk'):'Idle'))
+  if(mode!=='Laugh')liveLaugh=false
+  const elapsed=clock-started
+  if(moving){
+   heading=Math.atan2(x,z)
+   const step=dt*(fast?2.4:.702)/Math.hypot(x,z)
+   anchor.position.x+=x*step;anchor.position.z+=z*step
+  }
+  if(mode==='Jump'){
+   const air=Math.max(0,1-((elapsed*24-18)/10)**2)
+   anchor.position.y=.39*air
+   if(!moving&&air>0){anchor.position.z+=Math.cos(heading)*.816*dt;anchor.position.x+=Math.sin(heading)*.816*dt}
+  }else anchor.position.y=0
+  anchor.position.x=T.MathUtils.clamp(anchor.position.x,-1.7,1.7)
+  anchor.position.z=T.MathUtils.clamp(anchor.position.z,-.24,2.4)
+  anchor.rotation.y+=Math.atan2(Math.sin(heading-anchor.rotation.y),Math.cos(heading-anchor.rotation.y))*Math.min(1,dt*13)
+  neck.reset();restoreHead()
+  if(!guest)mixer.update(dt)
+  const b=1-Math.exp(-dt*32)
+  weights.fill(0)
+  if(mode==='SpeechDemo'||(mode==='Laugh'&&!liveLaugh))weights.set(morph[mode].evaluate(elapsed))
+  else{
+   const phase=clock%4.7-3.3
+   const blink=T.MathUtils.smoothstep(phase,0,.065)*(1-T.MathUtils.smoothstep(phase,.145,.27))
+   weights[lookup['blink.L']]=weights[lookup['blink.R']]=blink
+   const talk=signal.level,p=signal.power
+   weights[lookup.nasalFlare]=Math.min(1,.055+.41*Math.sin(clock*Math.PI/3)**2+talk*.3*p)
+   weights[lookup.browRaise]=talk*.34*p
+   weights[lookup.cheekLift]=talk*.2*p
+   weights[lookup[signal.shape]]=Math.min(.95,talk*p*.82)
+   weights[lookup.jawOpen]=signal.shape==='MBP'?0:Math.min(.45,talk*p*.42)
+   weights[lookup.gazeLR]=.33*Math.sin(clock*1.6)
+  }
+  if(liveLaugh){
+   weights[lookup.smile]=Math.min(1,signal.level*1.4)
+   weights[lookup.cheekLift]=signal.level*.65
+   weights[lookup.jawOpen]=Math.max(weights[lookup.jawOpen],signal.level*.67)
+  }
+  driveFace(now,dt,lookup,weights,mode,signal,liveLaugh)
+  neck.pose()
+  neck.head.position.x+=lateralOffset()
+  // Fast closure, brief contact and a slower release, independent for each eye.
+  for(const eye of eyes){
+   const {blink,squint}=eye
+   const v=weights[blink]
+   if(v>=.8&&!eye.contact)eye.until=now+65
+   eye.contact=v>=.8
+   const shut=eye.contact||now<eye.until?1:v
+   const last=soft[blink]
+   soft[blink]=shut===1?1:mix(last,shut,1-Math.exp(-dt*(shut>last?60:26)))
+   weights[blink]=soft[blink]
+   if(shut===1)soft[squint]=weights[squint]=0
+  }
+  lids.value.set(soft[eyes[0].blink],soft[eyes[1].blink])
+  const visible=1-Math.max(lids.value.x,lids.value.y)
+  for(const name of ['gazeLR','gazeUD']){
+   const i=lookup[name]
+   weights[i]*=visible;soft[i]*=visible
+  }
+  for(let i=0;i<weights.length;i++)soft[i]=mix(soft[i],weights[i],b)
+  if(guest)guest.pose(trackedPose(),lateralOffset(),soft,lookup,mode)
+  else for(const f of faces)for(let i=0;i<soft.length;i++)f.morphTargetInfluences[i]=soft[i]
+  for(const m of nal){m.emissive.setHex(mode==='Run'?0xf4c933:mode==='Jump'?0x9b58e6:mode==='Emote'?0x195dff:0x3989b8);m.emissiveIntensity=1.7+.42*Math.sin(clock*2)}
+  const w=stage.clientWidth,h=stage.clientHeight
+  if(!isRecording()&&(canvas.clientWidth!==rw||canvas.clientHeight!==rh)){renderer.setSize(w-w%2,h-h%2,false);rw=w;rh=h;camera.aspect=w/h;camera.updateProjectionMatrix()}
+  const smooth=1-Math.exp(-dt*7)
+  const [height,distance,horizontal]=guest?guest.frame(cam):[[1.906,1.668,1.065][cam]+anchor.position.y*.86,[.94,1.88,4.14][cam],0]
+  dist=mix(dist,distance*zoom,smooth)
+  side=mix(side,horizontal,smooth)
+  target=mix(target,height,smooth)
+  const pos=anchor.position
+  camera.position.set(pos.x+side+Math.sin(yaw)*dist,target+tilt*dist,pos.z+Math.cos(yaw)*dist)
+  camera.lookAt(pos.x+side,target,pos.z)
+  renderer.render(world,camera);frameReady()
+  if(test&&signal.level>.12){
+   peak=Math.max(peak,soft[lookup.jawOpen])
+   if(soft[lookup[signal.shape]]>.05)seen.add(signal.shape)
+  }
+  if(test&&mode==='SpeechDemo')for(let i=1;i<12;i++)if(soft[i]>.05)demo.add(i)
+ }
+ const seen=new Set(),demo=new Set()
+ let peak=0,rw=0,rh=0,last=performance.now()
+ const neck=bindNeck(figure.scene)
+ cameraSetup(neck.head,automatic,test)
+ setupAudio(canvas,automatic);selectProfile();swap('Idle');$('loading').remove()
+ function renderProbe(i){
+  renderer.render(world,camera)
+  window.inspect?.picture(i,canvas.toDataURL('image/png'))
+  console.log('Guest',i,guest.name,mode,soft[lookup.jawOpen])
+ }
+ function loop(){
+  if(test||document.hidden)setTimeout(loop,1000/60)
+  else requestAnimationFrame(loop)
+  const now=performance.now()
+  if(now-last>=7)animate(now)
+ }
+ loop()
+ if(test&&(await studio.status()).castTest){
+  const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  for(const i of [1,2,4,8,13,12,0,3,5,6,7,9,10,11]){
+   await changeCharacter(String(i))
+   if(guest?.name!==cast[i][0])throw Error('Load failed '+i)
+   const skin=guest.scene.getObjectByName('GuestSurface')
+   if(!skin.isSkinnedMesh||skin.skeleton.bones.length!==22)throw Error('Missing guest bones')
+   const bone=name=>skin.skeleton.getBoneByName(name)
+   guest.scene.updateMatrixWorld(true)
+   const fixed=bone('Fixed').matrixWorld.clone()
+   for(const name of ['Tongue','Maxilla','Mandible','OralCavity']){
+    if(!guest.scene.getObjectByName(name)?.isSkinnedMesh)throw Error('Missing oral mesh '+name+' '+i)
+   }
+   const articulation=new Float32Array(soft.length)
+   articulation[lookup.jawOpen]=.4
+   guest.pose(new T.Quaternion(),0,articulation,lookup,'Idle')
+   const tipY=bone('TongueTip').position.y
+   articulation[lookup.L]=1
+   guest.pose(new T.Quaternion(),0,articulation,lookup,'Idle')
+   if(bone('TongueTip').position.y<=tipY||bone('TongueTip').rotation.x>=0)throw Error('Tongue failed '+i)
+   down.add('KeyW');down.add('KeyQ');for(const action of ['Jump','Emote','Turn','Investigate'])perform(action)
+   await wait(180)
+   if(mode!=='Idle'||anchor.position.length()||anchor.rotation.y)throw Error('Body moved')
+   if(i===4){
+    select(0);perform('SpeechDemo');await wait(650)
+    console.log('Speech test',mode,Math.max(...soft.slice(0,12)))
+    if(mode!=='SpeechDemo')throw Error('Missing speech demo')
+    select(1);await wait(750)
+   }
+   perform('Laugh');await wait(640)
+   renderProbe(i)
+   if(i===4){await window.inspect.preview();await wait(180);await window.inspect.preview()}
+   const probe=soft.slice()
+   probe[lookup['blink.L']]=probe[lookup['blink.R']]=1
+   guest.pose(new T.Quaternion().setFromEuler(new T.Euler(.25,.55,.18)),.02,probe,lookup,'Idle')
+   renderer.render(world,camera)
+   if(bone('Jaw').rotation.x<=0||bone('LidUpper_L').scale.y>.1||!fixed.equals(bone('Fixed').matrixWorld))throw Error('Guest pose failed '+i)
+   await window.inspect.picture(i+20,canvas.toDataURL('image/png'))
+   down.clear()
+  }
+  await changeCharacter('');perform('Jump');await wait(180)
+  console.log('Return Varek',mode,anchor.visible)
+  await studio.snapshot('finished')
+ }else if(test&&(await studio.status()).cameraCheck){
+  const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  select(0);zoom=.55;yaw=0;tilt=0
+  await wait(1000)
+  $('camToggle').click()
+  for(let n=0;n<65&&!cameraTest().tracking;n++)await wait(250)
+  await wait(800)
+  console.log('FaceTest',JSON.stringify(cameraTest()),$('camLabel').textContent,'blink',soft[lookup['blink.L']],soft[lookup['blink.R']],'jaw',soft[lookup.jawOpen])
+  await studio.snapshot('camtest')
+  await wait(420);await studio.snapshot('wink')
+  scenarioTest(3)
+  $('listen').click()
+  for(let n=0;n<60&&!$('listen').classList.contains('live');n++)await wait(100)
+  $('fitSpeech').click()
+  console.log('Direct speech opened',$('fit').open,$('camInfo').textContent)
+  await wait(3400);await studio.snapshot('speechWarm');await wait(350);await studio.snapshot('speechCheck')
+  await wait(2800)
+  console.log('Live speech calibration',$('fitTitle').textContent,$('fitInfo').textContent,$('words').textContent)
+  $('fitCancel').click();scenarioTest(0);await wait(650)
+  $('fitStart').click()
+  await wait(1300);await studio.snapshot('fitWarm');await wait(300);await studio.snapshot('fitPanel')
+  if($('fit').open){
+   $('fitRetry').click()
+   const {testFit}=await import('./fit-test.js')
+   console.log('Guided fit',testFit())
+   await wait(200);$('fitReset').click()
+  }else console.error('Wizard did not open',$('camInfo').textContent)
+  if($('listen').classList.contains('live'))$('listen').click()
+  await wait(650)
+  scenarioTest(10)
+  const directions=new Set()
+  for(let i=0;i<38;i++){
+   await wait(55)
+   directions.add(neck.head.quaternion.toArray().map(v=>v.toFixed(3)).join(','))
+  }
+  console.log('Pose sweep',directions.size,'of 38',JSON.stringify(cameraTest()))
+  scenarioTest(11);await wait(700)
+  console.log('Stalled stream',$('camLabel').textContent,JSON.stringify(cameraTest()))
+  await wait(1100);scenarioTest(5);await wait(950)
+  console.log('Recovered stream',$('camLabel').textContent,JSON.stringify(cameraTest()))
+  select(1);zoom=.96;tilt=.075
+  for(const [id,name,view] of [[6,'neckDown',0],[7,'neckSide',.86],[8,'neckUp',-1.42],[9,'neckBack',2.8]]){
+   scenarioTest(id);yaw=view
+   await wait(920);await studio.snapshot('neckWarm');await wait(260);await studio.snapshot(name)
+  }
+  select(0);zoom=.55;yaw=0;scenarioTest(1);await wait(700)
+  console.log('Both',soft[lookup['blink.L']],soft[lookup['blink.R']])
+  await studio.snapshot('beforeclosed');await wait(300);await studio.snapshot('closed')
+  scenarioTest(5);await wait(500)
+  console.log('Reopened',lids.value.x,lids.value.y)
+  await studio.snapshot('beforereopened');await wait(300);await studio.snapshot('reopened')
+  scenarioTest(2);await wait(920)
+  console.log('Visual laugh',mode,'jaw',soft[lookup.jawOpen])
+  scenarioTest(3);await wait(1100);console.log('Lost',JSON.stringify(cameraTest()))
+  scenarioTest(5);await wait(500)
+  $('listen').click();await wait(400);$('record').click()
+  scenarioTest(0);await wait(55);scenarioTest(1);await wait(95)
+  console.log('Speech blink',lids.value.x,lids.value.y)
+  scenarioTest(0);await wait(45);scenarioTest(5);await wait(65)
+  console.log('Speech release',lids.value.x,lids.value.y)
+  await wait(4840);$('record').click();await wait(650)
+  console.log('Mic visemes',[...seen].join(','),peak)
+  console.log('Audio and camera',$('listen').textContent,$('words').textContent,JSON.stringify(cameraTest()))
+  if($('listen').classList.contains('live'))$('listen').click()
+  perform('SpeechDemo');await wait(3450);console.log('Demo channels',demo.size,mode)
+  seen.clear();loadWav(new Blob([await studio.testwav()],{type:'audio/wav'}))
+  await wait(600);$('play').click();await wait(3500);console.log('WAV visemes',[...seen].join(','))
+  $('mic').click()
+  scenarioTest(4);$('calibrate').click();await wait(2100);console.log('Recenter',JSON.stringify(cameraTest()))
+  if(cameraTest().stream)$('camToggle').click()
+  await wait(800);console.log('Camera off',JSON.stringify(cameraTest()))
+  await studio.snapshot('finished')
+ }else if(test){
+  console.log(renderer.getContext().getParameter(renderer.getContext().getExtension('WEBGL_debug_renderer_info').UNMASKED_RENDERER_WEBGL));const wait=ms=>new Promise(r=>setTimeout(r,ms))
+  await wait(4000);await studio.snapshot('studio')
+  select(0);perform('Laugh');await wait(1450);await studio.snapshot('laugh')
+  reset();select(2);down.add('KeyW');down.add('ShiftLeft')
+  await wait(560);console.log('Bewegung',anchor.position.z,mode);down.clear()
+  reset();loadWav(new Blob([await studio.testwav()],{type:'audio/wav'}))
+  await wait(750);$('record').click();$('play').click()
+  await wait(3200);await studio.snapshot('talk')
+  await wait(4300);$('record').click();await wait(1100);console.log('Kiefer',peak,renderer.info.render.frame);console.log('Transkript',$('words').textContent);await studio.snapshot('wavtest')
+  clear.click();mic.click();listen.click()
+  await wait(850);console.log('Testreaktion',mode);await wait(3950);console.log('Testmikrofon',listen.textContent,words.textContent,hint.textContent)
+  await studio.snapshot('microphone')
+  if(listen.classList.contains('live'))listen.click()
+  await wait(1100);await studio.snapshot('finished')
+ }
+}
+start().catch(e=>{console.error(e.stack||e);if($('loading'))$('loading').textContent='Startfehler · '+e.message})
+
+
+
+
+
+
+

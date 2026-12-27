@@ -1,0 +1,56 @@
+KRYTH · PODCAST-STUDIO
+
+Start per Doppelklick auf „KRYTH Podcast-Studio“ im Projektordner oder auf Studio\Start.cmd.
+Auf „Lokal bereit“ warten. Alle Modelle und Szenen liegen auf diesem Rechner. Die App startet mit ausgeschaltetem Mikrofon. Zum Beenden das Fenster schließen.
+
+Ton und Mimik
+• Mikrofon wählen, „Mikrofon aktivieren“ anklicken. Zum Abschalten nochmals klicken. Die App gibt deine Stimme nicht über die Lautsprecher zurück.
+• Alternativ WAV-Datei wählen und mit ▶ abspielen. Der Regler springt innerhalb der Aufnahme.
+• „Sprachbewegungen“ bewegt Kiefer, Mundwinkel, Brauen und Nasenschlitze anhand von Pegel und Frequenzverteilung. Die Lautformen sind Näherungen. Der deutsche Text wird separat von Vosk erzeugt.
+• „Lachen erkennen“ reagiert auf YAMNet-Klassen für Lachen, Kichern und verwandte Geräusche. Die Auswertung nutzt knapp eine Sekunde Audiokontext. Mit L kann Lachen jederzeit direkt ausgelöst werden. Ein lautes Geräusch kann eine falsche Reaktion auslösen.
+• Die Aufnahme enthält die Szene mit der gewählten Tonquelle. Vor dem Schließen „Aufnahme stoppen“ klicken und den Speicherort für die WebM-Datei auswählen. Das Transkript bei Bedarf separat kopieren. Während der Aufnahme werden die Daten im Arbeitsspeicher gehalten. Für lange Sitzungen einzelne Abschnitte speichern.
+• Der Einsatz von Kopfhörern und ein ruhiger Raum verbessern die Erkennung. Die WAV-Datei wird beim Starten abgespielt.
+
+Steuerung
+W A S D bewegen die Figur relativ zur Bühne, mit gedrückter Umschalttaste läuft sie schneller. Q und E drehen sie im Stand. Leertaste springt, T dreht um 90 Grad. R bringt Figur und Kamera in die Ausgangslage zurück.
+L Lachen • G Warnung • I Untersuchung • P stumme Sprechprobe • Esc Ruhe
+1 Nahaufnahme • 2 Halbnah • 3 Totale • F Bühnenansicht • Maus ziehen und Mausrad für Blickwinkel und Zoom.
+M Mikrofon im Mikrofonmodus • K Wiedergabe im WAV-Modus • Strg + Umschalt + R Aufnahme
+Das Tastatursymbol oben öffnet die Hilfe.
+
+Technik
+Windows-App für diesen Rechner, Electron und Three.js in node_modules. Python 3.11 mit lokaler Umgebung env, Vosk 0.3.45, ai-edge-litert 2.5.0 und NumPy. Die Umgebung nutzt auch installierte Python-Pakete. Die Aufnahme nutzt WebCodecs und webm-muxer. Das Studio lädt separate Kopien von Varek und dem Blender-Archiv aus web. Die Blender-Datei wird dabei nicht verändert.
+Sprachmodell models/vosk-model-small-de-0.15 von Alpha Cephei, siehe COPYING im Modellordner.
+Klangmodell models/yamnet.tflite und labels.csv von TensorFlow AudioSet/YAMNet. Die Installation benötigt im Betrieb keine Cloud.
+
+
+
+Webcam und Mimik
+C schaltet die Webcam ein und aus. Schau beim Einschalten kurz entspannt und gerade in die Kamera, bis „Gesicht aktiv“ erscheint. Mit N kannst du die Neutralposition jederzeit neu setzen.
+Über den Pfeil neben der Webcam wählst du die Kamera, die Spiegelung und die Stärke der Kopfbewegungen. Die Spiegelung ist anfangs eingeschaltet.
+Varek übernimmt Kopfdrehung und Neigung, Blick, Blinzeln, Zwinkern, Augenbrauen, Wangen und Mundbewegungen. Für die Mundformen muss die Lippensteuerung aktiv sein. Bei aktivierter Lacherkennung kann ein breites Lächeln mit geöffnetem Mund in Ruhe die Körperanimation auslösen.
+Mikrofon und WAV bleiben unabhängig nutzbar. Beim Sprechen steuert der Ton die Lautformen. Die Kamera ergänzt Lippen und Mimik. Mit P läuft die komplette Sprechprobe. Verliert die Kamera dein Gesicht, übernimmt wieder die normale Animation mit der gewählten Tonquelle.
+Das Studio verarbeitet das Bild lokal mit MediaPipe Face Landmarker. Es speichert das Kamerabild nicht und nimmt es nicht ins Studio-Video auf. Die Webcam ist beim Start aus.
+
+Synchronisation
+Das Studio gleicht die Mikrofonaufnahme automatisch an die geschätzte Kameraverzögerung an. Für eine zusätzliche Korrektur öffne den Pfeil neben der Webcam. Kommt der Ton vor der Mundbewegung, verschiebe „Tonkorrektur“ nach rechts. Kommt er zu spät, verschiebe sie nach links. Die Einstellung gilt für neue Mikrofonaufnahmen und bleibt gespeichert. Bei 0 ms ist nur der automatische Ausgleich aktiv.
+
+Geführte Kalibrierung
+Aktiviere C und M im Mikrofonmodus. Warte auf „Gesicht aktiv“, öffne den Pfeil neben der Webcam und wähle „Geführte Kalibrierung“. Während der Kalibrierung darf keine Studioaufnahme laufen.
+Folge den neun Anweisungen. Starte jede Bewegung aus der Mitte und bewege dich nur so weit, wie es angenehm ist. Bei unklaren Werten wird der aktuelle Schritt wiederholt. „Abbrechen“ verwirft den Versuch.
+„Profil speichern“ übernimmt die Werte für diesen Rechner. Über „Profil zurücksetzen“ kannst du die Standardwerte wiederherstellen. Der normale Mittelpunkt wird bei jedem Kamerastart neu ermittelt. Nach einem Gerätewechsel empfiehlt sich ein neuer Durchlauf.
+
+Sprache und Lachen getrennt einstellen
+Aktiviere das Mikrofon mit M. Im Webcam-Menü führt „Ab Schritt 8 · Sprache und Lachen“ direkt zur Sprachmessung. Die Kamera ist für diesen Einstieg optional. Mit aktiver Kamera wird auch die Mundöffnung berücksichtigt. Die Messung akzeptiert normal gesprochene Varianten des Satzes. „Mit bisherigen Werten weiter“ überspringt den jeweiligen Schritt. Zum Schluss „Profil speichern“ wählen. Vorher gespeicherte Kopf- und Augenwerte bleiben beim direkten Einstieg erhalten.
+
+Persönliche Lidöffnung
+Im Webcam-Menü startet „Nur Augen kalibrieren“ die drei Messungen ohne Mikrofon. Dieselben Messungen gehören zu Schritt 7 der geführten Kalibrierung. Schau geradeaus, öffne zuerst beide Augen weit, dann ganz entspannt und schließe sie zuletzt sanft für etwa drei Sekunden. Öffne sie anschließend wieder und wähle „Profil speichern“. Die Messwerte gelten getrennt für jedes Auge. Andere gespeicherte Einstellungen bleiben beim separaten Durchlauf erhalten.
+
+Zwinkern links und rechts
+Aktiviere die Webcam mit C. Öffne das Kameramenü und wähle „Zwinkern links und rechts“. Zwinkere mit deinem eigenen linken, dann rechten Auge, unabhängig von der Spiegelung. Schließe das angezeigte Auge jeweils zweimal kurz und speichere das Profil. Die Empfindlichkeit wird pro Seite eingestellt. Wenn du auch die normale Lidöffnung neu messen möchtest, mache das zuerst. Neue Messwerte für die Lidöffnung setzen die Zwinkerschwellen zurück.
+
+Figur wechseln
+Links unten in der Bühne steht der Name der aktiven Figur. Öffne dort die Liste und wähle Varek oder eine der 14 Figuren aus dem Ordner characters. Beim Wechsel wird die Ansicht auf Halbnah zurückgesetzt. Webcam, Kalibrierung, Mikrofon und WAV bleiben im selben Studio verfügbar. Die Aufnahmedatei zeigt den Inhalt der Bühne.
+Varek hat alle Körperaktionen. Bei den übrigen Figuren sind ausschließlich Kopf und Gesicht animiert. Ruhe, Lachen und die Sprechprobe bleiben verfügbar. Körperaktionen und Bewegungstasten sind gesperrt. Du kannst weiterhin über die Ansichten 1, 2 und 3, Mausrad und Mausziehen die Kamera ausrichten.
+Die Originale im Ordner characters bleiben unverändert. Das Studio lädt die GLB-Dateien aus characters/Articulated. Dort gibt es pro Figur zusätzlich eine editierbare Blender-Datei und einen technischen Prüfbericht als JSON. Neue Figuren benötigen ein eigenes Skelett und einen Eintrag in web/cast.js sowie ein individuelles Profil in web/oral.json.
+Jede Figur hat einen festen Basisknochen, einen Kopfknochen und 20 Gesichtsknochen. Die Animation wird live im Studio berechnet. In Blender lassen sich die Knochen im Pose-Modus bearbeiten. Mundhöhle, obere und untere Zahnreihe und Zunge sind separate 3D-Modelle. Zungenansatz und Spitze reagieren auf die Sprachlaute. Der Lidschluss wird im Studio zusätzlich schattiert. Der Umfang der Mimik hängt von der Form des Ausgangsmodells ab. Beim Stern bleibt die äußere Form stehen. Elf der Modelle überschreiten den Desktop-Richtwert von 150.000 Dreiecken. Bei geringer Bildrate die Studiovorschau verkleinern.
