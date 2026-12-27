@@ -465,10 +465,10 @@ async function start(){
   await wait(750);$('record').click();$('play').click()
   await wait(3200);await studio.snapshot('talk')
   await wait(4300);$('record').click();await wait(1100);console.log('Kiefer',peak,renderer.info.render.frame);console.log('Transkript',$('words').textContent);await studio.snapshot('wavtest')
-  clear.click();mic.click();listen.click()
-  await wait(850);console.log('Testreaktion',mode);await wait(3950);console.log('Testmikrofon',listen.textContent,words.textContent,hint.textContent)
+  $('clear').click();$('mic').click();$('listen').click()
+  await wait(850);console.log('Testreaktion',mode);await wait(3950);console.log('Testmikrofon',$('listen').textContent,$('words').textContent,$('hint').textContent)
   await studio.snapshot('microphone')
-  if(listen.classList.contains('live'))listen.click()
+  if($('listen').classList.contains('live'))$('listen').click()
   await wait(1100);await studio.snapshot('finished')
  }
 }
