@@ -1,5 +1,5 @@
 """Build the Windows x64 desktop folder from project sources and local dependencies."""
-import sys,shutil,subprocess,struct,json,venv,compileall
+import sys,shutil,subprocess,struct,json,base64,zipfile
 from pathlib import Path
 if sys.version_info[:2]!=(3,11) or struct.calcsize('P')!=8 or sys.platform!='win32':
  raise SystemExit('Python 3.11 x64 for Windows required')
@@ -20,10 +20,20 @@ for f in (root/'characters/Articulated').glob('*.glb'):
  out.parent.mkdir(parents=True,exist_ok=True)
  shutil.copy2(f,out)
 assert len(list(out.parent.glob('*.glb')))==14
-venv.EnvBuilder(with_pip=False).create(str(app/'env'))
-shutil.copytree(root/'vendor/python311',app/'env/Lib/site-packages',dirs_exist_ok=True)
-if not compileall.compile_file(str(app/'voice.py'),quiet=1):raise SystemExit('Python compile failed')
-result=subprocess.run([app/'env/Scripts/python.exe','-I','voice.py'],input='{"id":1,"reset":true}\n{"id":1,"end":true}\n',text=True,cwd=app,capture_output=True,timeout=90,check=False)
-if result.returncode or not any(json.loads(line).get('ready') for line in result.stdout.splitlines()):
- raise SystemExit(result.stderr or result.stdout)
-print('Speech engine ready. Build OK:',dest/'KRYTH.exe')
+runtime=app/'runtime'
+shutil.copytree(root/'vendor/runtime',runtime)
+shutil.copytree(root/'vendor/python311',runtime/'Lib/site-packages',ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
+pcm=base64.b64encode(bytes(32000)).decode('ascii')
+messages=[dict(id=1,reset=True),dict(id=1,pcm=pcm),dict(id=1,end=True)]
+result=subprocess.run([runtime/'python.exe','-I','-B','-u','voice.py'],input=''.join(json.dumps(msg)+chr(10) for msg in messages),text=True,cwd=app,capture_output=True,timeout=90)
+events=[json.loads(line) for line in result.stdout.splitlines()]
+if result.returncode or not any(e.get('ready') for e in events) or not any('speech' in e and 'laugh' in e for e in events) or not any(e.get('final') for e in events):
+ raise SystemExit(result.stderr+result.stdout)
+print('Embedded speech engine ready.',flush=True)
+shutil.copy2(root/'LIESMICH.txt',dest)
+archive=dest.parent/'KRYTH-Windows-x64-Standalone.zip'
+with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
+ for f in sorted(dest.rglob('*')):
+  if f.is_file() and f.suffix!='.pyc' and 'profile' not in f.relative_to(dest).parts:
+   z.write(f,f.relative_to(dest.parent))
+print('Build OK:',archive)

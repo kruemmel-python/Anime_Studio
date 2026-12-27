@@ -14,7 +14,8 @@ function emit(msg){
  if(win&&!win.isDestroyed())win.webContents.send('feedback',msg)
 }
 function speech(){
- voice=spawn(path.join(__dirname,'env','Scripts','python.exe'),['-u','voice.py'],{cwd:__dirname,windowsHide:true})
+ const runtime=app.isPackaged?path.join(__dirname,'runtime','python.exe'):path.join(__dirname,'env','Scripts','python.exe')
+ voice=spawn(runtime,['-I','-B','-u','voice.py'],{cwd:__dirname,windowsHide:true})
  voice.on('error',e=>emit({error:e.message}))
  voice.on('exit',()=>emit({error:'Sprachdienst beendet'}))
  voice.stdin.on('error',()=>{})

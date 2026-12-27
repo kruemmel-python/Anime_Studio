@@ -1,14 +1,18 @@
-# KRYTH · Podcast-Studio | Developer-Kit
+# KRYTH · Podcast-Studio
 
-## Start unter Windows x64
+## Windows x64 ohne Python-Installation
 
-1. ZIP vollständig in einen kurzen, beschreibbaren Pfad entpacken, etwa D:\Kryth. Das Programm legt dort den Build und beim Start lokale Daten an.
-2. Python 3.11 x64 mit Windows-Python-Launcher installieren, falls noch nicht vorhanden. Mit py -3.11 -V prüfen. Diese Python-Version bleibt auch zum Betrieb erforderlich.
-3. Build.cmd doppelklicken. Das Skript baut dist\KRYTH, kompiliert den Python-Sprachdienst zu Bytecode und prüft das Laden der Sprachmodelle. Alternativ im Projektordner py -3.11 build.py ausführen. Die vielen kleinen Dateien brauchen insbesondere auf Netzlaufwerken Zeit.
-4. Über Start.cmd oder dist\KRYTH\KRYTH.exe starten. Der gesamte Ordner dist\KRYTH gehört zusammen. Die Browseroberfläche und die Anwendung laufen mit der enthaltenen Electron-Laufzeit. JavaScript wird von Electron ausgeführt. Es gibt keinen signierten Installer.
-5. Für einen neuen Build zuerst die App schließen und den bisherigen Ordner dist\KRYTH umbenennen. Bei einem abgebrochenen Build ebenfalls zuerst umbenennen. Lokale Einstellungen liegen im jeweiligen Build unter resources\app\profile. Auf einem anderen PC neu bauen, da die virtuelle Umgebung auf die lokale Python-Installation verweist.
+1. Im [Release v0.2.0](https://github.com/kruemmel-python/Anime_Studio/releases/tag/v0.2.0) **KRYTH-Windows-x64-Standalone.zip** herunterladen.
+2. Das gesamte ZIP in einen kurzen, beschreibbaren Pfad entpacken, etwa D:\Kryth.
+3. **KRYTH.exe** im entpackten Ordner starten und auf „Lokal bereit“ warten. Alle Unterordner werden benötigt.
 
-Das Build-Skript nutzt die mitgelieferten Windows-x64-Bibliotheken. Kein pip, npm, Blender, Konto oder externer Dienst ist für diesen Build vorgesehen. Bei fehlenden nativen DLLs die Installation der Visual-C++-Laufzeit x64 und der Python-Installation prüfen. Die ZIP enthält ausführbare Abhängigkeiten und soll wie Quellcode vor dem Start geprüft werden.
+Python, Electron, die Modelle und Sprachbibliotheken sind enthalten. Beim Start sind weder Downloads noch eine eigene Python-Installation erforderlich. Die App ist unsigniert. Persönliche Einstellungen liegen unter resources\app\profile. Beim Aktualisieren in einen neuen Ordner entpacken und den alten Stand aufbewahren.
+
+## Selbst bauen
+
+Das Repository mit Git LFS klonen und bei Bedarf git lfs pull ausführen. Die automatisch erzeugten GitHub-Quellarchive können für electron.exe einen LFS-Verweis enthalten. Build.cmd erstellt dist\KRYTH und die Standalone-ZIP. Der Build nutzt die eingebaute Python-Laufzeit. Er prüft beide Sprachmodelle mit einem synthetischen Audiosignal. Für einen erneuten Build den bisherigen Ordner dist\KRYTH bei geschlossener App umbenennen. Bei einem abgebrochenen Build ebenfalls zuerst den unvollständigen Ordner umbenennen.
+
+Die eingebettete Laufzeit stammt aus [CPython 3.11.9 für Windows x64](https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip). Die Suchpfade sind über python311._pth auf das Laufzeitverzeichnis begrenzt. Die mitgelieferten Microsoft Visual C++ Laufzeitdateien stammen aus dem x64-Redistributable 14.44.35112. Die Python-Lizenz befindet sich in vendor/runtime/LICENSE.txt.
 
 ## Inbetriebnahme und Kalibrierung
 
