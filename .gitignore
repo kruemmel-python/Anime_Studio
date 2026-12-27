@@ -1,0 +1,8 @@
+/dist/
+/Studio/profile/
+/Studio/test-profile*/
+/Studio/env/
+*.log
+__pycache__/
+*.pyc
+.env
