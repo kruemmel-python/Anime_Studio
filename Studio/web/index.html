@@ -21,8 +21,8 @@
 <div style="display:flex;justify-content:space-between;font-size:12px;color:#c3bdce"><span>Ton früher</span><span>Ton später</span></div>
 <p id="camInfo">Neutral in die Kamera schauen. Nur die Figur erscheint in der Aufnahme.</p></section></div><button id="help" title="Tastaturbelegung"><i data-lucide="keyboard"></i></button><button id="record" disabled><b></b><span>Aufnahme starten</span></button></header>
 <main><section class="left"><div id="view"><div id="castStatus" hidden role="status"></div><div id="loading">Lumin-Khar wird geladen …</div>
-<div class="overlay"><span class="tag"><i class="dot"></i><span id="tagtext">Vorschau</span></span><span id="time">00:00:00</span><div class="grow"></div><button id="full" title="Bühne maximieren"><i data-lucide="maximize"></i></button></div>
-<div class="viewbottom"><div class="name"><select id="character" title="Figur wechseln" aria-label="Figur wechseln"><option value="">Varek</option></select><small><i data-lucide="map-pin"></i> Archiv von Lumin-Khar</small></div><div class="cams"><button data-cam="0" title="Nahaufnahme (1)"><i data-lucide="scan-face"></i>Nah</button><button class="on" data-cam="1" title="Halbnah (2)"><i data-lucide="user-round"></i>Halbnah</button><button data-cam="2" title="Totale (3)"><i data-lucide="person-standing"></i>Totale</button></div><button id="reset" title="Position und Kamera zurücksetzen (R)"><i data-lucide="rotate-ccw"></i></button></div></div>
+<div class="overlay"><span class="tag"><i class="dot"></i><span id="tagtext">Vorschau</span></span><span id="time">00:00:00</span><div class="grow"></div><button id="rooms" aria-haspopup="dialog" title="Studio wechseln (B)"><i data-lucide="panels-top-left"></i>Studio wechseln</button><button id="full"  title="Bühne maximieren"><i data-lucide="maximize"></i></button></div>
+<div class="viewbottom"><div class="name"><select id="character" title="Figur wechseln" aria-label="Figur wechseln"><option value="">Varek</option></select><small><i data-lucide="map-pin"></i> <span id="roomName">Archiv von Lumin-Khar</span><span id="roomDetails">Originalstudio</span></small></div><div class="cams"><button data-cam="0" title="Nahaufnahme (1)"><i data-lucide="scan-face"></i>Nah</button><button class="on" data-cam="1" title="Halbnah (2)"><i data-lucide="user-round"></i>Halbnah</button><button data-cam="2" title="Totale (3)"><i data-lucide="person-standing"></i>Totale</button></div><button id="reset" title="Position und Kamera zurücksetzen (R)"><i data-lucide="rotate-ccw"></i></button></div></div>
 <section class="panel acts"><h2><i data-lucide="drama"></i>Aktionen<span class="grow"></span><span id="action">Ruhe</span></h2><div id="tiles"></div>
 <div id="guestHelp" hidden>Nur Kopf und Gesicht · Körper bleibt in Ruhe</div><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Bewegen <em></em><kbd>⇧</kbd> Laufen <em></em><kbd>Q</kbd><kbd>E</kbd> Drehen <em></em><kbd>Leertaste</kbd> Springen</div></section></section>
 <aside><section class="panel audio"><h2><i data-lucide="audio-lines"></i>Audioquelle</h2>
@@ -44,9 +44,15 @@
 <button id="fitSkip" hidden>Mit bisherigen Werten weiter</button>
 <div class="line"><button id="fitCancel">Abbrechen</button><button id="fitRetry">Wiederholen</button><button id="fitSave" hidden>Profil speichern</button></div>
 </dialog>
+<dialog id="studioLibrary" aria-labelledby="roomHeading">
+<h2 id="roomHeading">Studio wählen <span id="roomWho"></span><span class="grow"></span><button aria-label="Schließen" id="roomClose"><i data-lucide="x"></i></button></h2>
+<div id="roomGrid"></div>
+<div class="room-controls"><label for="roomStyle">Stil</label><select id="roomStyle"></select><span id="roomNote"></span><span class="grow"></span><button id="roomApply">Studio übernehmen</button></div>
+<div id="roomError" role="alert"></div>
+</dialog>
 <dialog id="guide"><h2>Studiosteuerung<button id="close">✕</button></h2>
 <p>Die Auswahl links unten wechselt die Figur. Körperaktionen sind nur bei Varek verfügbar.</p><p>W A S D · Bewegen &nbsp; / &nbsp; Umschalt halten · Laufen<br>Q und E · Drehen &nbsp; / &nbsp; Leertaste · Springen<br>R · Zurück zur Markierung &nbsp; / &nbsp; Esc · Aktion beenden</p>
-<p>1 bis 3 · Kamera &nbsp; / &nbsp; F · Große Vorschau<br>Ziehen · Kamera schwenken &nbsp; / &nbsp; Mausrad · Zoom</p>
+<p>1 bis 3 · Kamera &nbsp; / &nbsp; F · Große Vorschau &nbsp; / &nbsp; B · Studio wechseln<br>Ziehen · Kamera schwenken &nbsp; / &nbsp; Mausrad · Zoom</p>
 <p>L · Lachen &nbsp; / &nbsp; G · Warnen &nbsp; / &nbsp; I · Untersuchen<br>T · Vierteldrehung &nbsp; / &nbsp; P · Sprechprobe</p>
 <p>C · Webcam ein / aus &nbsp; / &nbsp; N · Neutralposition setzen</p><p>M · Mikrofon an / aus &nbsp; / &nbsp; K · WAV starten / pausieren<br>Strg + Umschalt + R · Aufnahme starten / stoppen</p>
 <small>Die Aufnahme enthält das Bühnenbild und die gewählte Audioquelle. Beim Stoppen als WebM speichern. Das Mikrofon wird nicht auf die Lautsprecher gelegt. Alle Erkennungsmodelle laufen lokal.</small></dialog>

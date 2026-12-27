@@ -2,11 +2,19 @@
 
 ## Windows x64 ohne Python-Installation
 
-1. Im [Release v0.2.0](https://github.com/kruemmel-python/Anime_Studio/releases/tag/v0.2.0) **KRYTH-Windows-x64-Standalone.zip** herunterladen.
+1. Im [Release v0.3.0](https://github.com/kruemmel-python/Anime_Studio/releases/tag/v0.3.0) **KRYTH-Windows-x64-Standalone.zip** herunterladen.
 2. Das gesamte ZIP in einen kurzen, beschreibbaren Pfad entpacken, etwa D:\Kryth.
 3. **KRYTH.exe** im entpackten Ordner starten und auf „Lokal bereit“ warten. Alle Unterordner werden benötigt.
 
 Python, Electron, die Modelle und Sprachbibliotheken sind enthalten. Beim Start sind weder Downloads noch eine eigene Python-Installation erforderlich. Die App ist unsigniert. Persönliche Einstellungen liegen unter resources\app\profile. Beim Aktualisieren in einen neuen Ordner entpacken und den alten Stand aufbewahren.
+
+## Länderstudios
+
+Mit **B** oder **Studio wechseln** die Galerie öffnen, Kulisse und Stil auswählen und **Studio übernehmen** anklicken. Die App merkt sich die Auswahl für jede Figur lokal. Bei „Automatisch“ erhält Varek Science-Fiction, die Weihnachts- und Gruselfiguren Fantasy, Eisbär und Schneetiger Neutral und die übrigen Tiere Modern. „Historisch“ lässt sich ebenfalls manuell wählen. Das Archiv von Lumin-Khar behält seinen eigenen Stil.
+
+![Archiv und acht Länderstudios mit Varek](Review/Studioauswahl.png)
+
+[Galerie ansehen](Review/Studio-Bibliothek.png) · [Optionale Blender-Pipeline](KR-Studios/README.md)
 
 ## Selbst bauen
 

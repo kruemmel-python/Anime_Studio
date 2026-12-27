@@ -1,3 +1,4 @@
+import {setupRooms,roomShadows} from './rooms.js'
 import {selectProfile} from './calibration.js'
 import {cast,loadGuest} from './cast.js'
 import {bindNeck} from './neck.js'
@@ -30,6 +31,7 @@ async function start(){
  const loader=new GLTFLoader()
  const [figure,room]=await Promise.all(['Varek','Archiv'].map(n=>loader.loadAsync('./'+n+'.glb')))
  const anchor=new T.Group();anchor.add(figure.scene);world.add(room.scene,anchor)
+ const sets=setupRooms(world,loader,room.scene,renderer)
  const faces=[],nal=[]
  // The closed GLB eyelids leave a narrow strip of retina. Shade it as the lid seam.
  const lids={value:new T.Vector2()}
@@ -56,11 +58,12 @@ async function start(){
   if(m.name==='Nal')nal.push(m)
  })
  if(!faces.length)throw Error('Mimikkontrollen fehlen')
- room.scene.traverse(o=>{if(o.isMesh){let m=o.material;if('transmission' in m)m.transmission=0;m.color.multiplyScalar(1.85)}})
+
  world.add(new T.HemisphereLight(0xd8eaff,0x6977be,1.08))
  function sun(c,x,y,z,intensity){const l=new T.DirectionalLight(c,intensity);l.position.set(x,y,z);world.add(l)}
  sun(0xffead5,2,4,4,2.1);sun(0x87bdff,-4,1,2,1.1);sun(0x86ebff,-1,2,-3,3.8)
  const light=new T.PointLight(0xd3c0ff,1.5,3);light.position.set(1,2,.75);world.add(light)
+ roomShadows(renderer,world)
  const mixer=new T.AnimationMixer(figure.scene),actions={},morph={}
  for(const clip of figure.animations){
   let id=clip.name.replace('Varek_','')
@@ -94,6 +97,7 @@ async function start(){
    $('guestHelp').hidden=!guest
    reset();anchor.rotation.y=0;picker.value=value
    ;[target,dist,side]=guest?guest.frame(cam):[1.668,1.88,0]
+   await sets.restore(guest?cast[Number(value)][1]:'varek')
    message.hidden=true
   }catch(e){
    console.error('Figur',e.message)
@@ -138,7 +142,7 @@ async function start(){
  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>perform(b.dataset.act))
  const commands={KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
  window.onkeydown=e=>{
-  if($('guide').open||$('fit').open)return
+  if($('guide').open||$('fit').open||$('studioLibrary').open)return
   let c=e.code
   if(e.ctrlKey&&e.shiftKey&&c==='KeyR'){e.preventDefault();if(!e.repeat)$('record').click();return}
   if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return
@@ -150,10 +154,12 @@ async function start(){
   if(c==="KeyC")document.getElementById("camToggle").click()
   if(c==="KeyN")document.getElementById("calibrate").click()
   if(c==="KeyR")reset()
+  if(c==='KeyB')$('rooms').click()
   if(c==='KeyF')$('full').click()
   if(c==='KeyM')$('listen').click()
   if(c==='KeyK')$('play').click()
  }
+ $('studioLibrary').addEventListener('beforetoggle',()=>down.clear())
  window.onkeyup=e=>down.delete(e.code)
  window.onblur=()=>down.clear()
  document.addEventListener('change',e=>{if(e.target.tagName==='SELECT')e.target.blur()})
@@ -256,7 +262,7 @@ async function start(){
  let peak=0,rw=0,rh=0,last=performance.now()
  const neck=bindNeck(figure.scene)
  cameraSetup(neck.head,automatic,test)
- setupAudio(canvas,automatic);selectProfile();swap('Idle');$('loading').remove()
+ setupAudio(canvas,automatic);selectProfile();await sets.restore('varek');swap('Idle');$('loading').remove()
  function renderProbe(i){
   renderer.render(world,camera)
   window.inspect?.picture(i,canvas.toDataURL('image/png'))

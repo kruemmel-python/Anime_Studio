@@ -29,3 +29,29 @@ main{height:calc(100vh - 74px);display:grid;grid-template-columns:1fr clamp(320p
 .guest .keys,.guest [data-act="Jump"],.guest [data-act="Turn"],.guest [data-act="Investigate"],.guest [data-act="Emote"]{display:none!important}
 #guestHelp{margin-top:14px;color:#c5acff;text-align:center;font-size:13px}
 @media(max-width:1230px){#character{max-width:136px}.name small{font-size:10px}}
+
+#rooms{height:39px;background:#141620db;border-color:#ffffff30;backdrop-filter:blur(14px);font-size:12px}
+#rooms:hover,#rooms:focus-visible{background:#39364e}
+#rooms svg{color:var(--accent);width:17px}
+#roomDetails{color:#c6b6ed}
+#roomDetails:before{content:'· ';color:#918ba0}
+#studioLibrary{width:min(820px,94vw);max-width:94vw;max-height:94vh;padding:22px;line-height:1.28;box-shadow:0 24px 80px #000b}
+#roomHeading{margin:0 0 16px;font-size:22px}
+#roomWho{font:500 13px Inter;color:var(--accent);margin-left:5px}
+#roomClose{height:32px;width:32px;padding:0}
+#roomGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+#roomGrid button{display:block;text-align:left;background:#24242e;border:2px solid #383842;overflow:hidden;height:auto;padding:0 0 9px;border-radius:12px}
+#roomGrid button:hover{border-color:#9587ab}
+#roomGrid button[aria-pressed=true]{border-color:#c5acff;background:#3a314e}
+#roomGrid img{display:block;width:100%;height:clamp(72px,13vh,124px);object-fit:cover}
+#roomGrid span,#roomGrid small{display:block;padding:0 11px}
+#roomGrid span{font-size:14px;margin:8px 0 3px}
+#roomGrid small{font-size:11px;font-weight:400;color:#ccc7dc}
+.room-controls{display:flex;align-items:center;gap:12px;border-top:1px solid #ffffff15;padding-top:16px;margin-top:18px}
+.room-controls label,.room-controls select{margin:0}
+#roomStyle{width:160px}
+#roomNote{font-size:12px;color:#c5bdd7}
+#roomApply{background:var(--accent);color:#1f1630}
+#roomError:not(:empty){margin-top:8px;color:#ffa2a2}
+@media(max-width:1250px){#roomDetails{display:none}}
+@media(max-height:740px){#roomGrid img{height:9vh}#roomGrid small{display:none}}

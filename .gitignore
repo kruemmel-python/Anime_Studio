@@ -6,3 +6,10 @@
 __pycache__/
 *.pyc
 .env
+/KR-Studios/runtime/
+/KR-Studios/runtime.json
+/KR-Studios/mcp_server.py
+/KR-Studios/worker.py
+/KR-Studios/kr_blender/*.py
+!/KR-Studios/kr_blender/interiors.py
+/Studio/*.png

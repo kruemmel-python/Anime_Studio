@@ -30,6 +30,14 @@ events=[json.loads(line) for line in result.stdout.splitlines()]
 if result.returncode or not any(e.get('ready') for e in events) or not any('speech' in e and 'laugh' in e for e in events) or not any(e.get('final') for e in events):
  raise SystemExit(result.stderr+result.stdout)
 print('Embedded speech engine ready.',flush=True)
+sets=app/'web/studios'
+countries='germany japan egypt brazil india norway mexico morocco'.split()
+for country in countries:
+ for suffix in ['-craft.glb','.webp']+['-'+g+'.glb' for g in ('science_fiction','fantasy','neutral','historical','contemporary')]:
+  if not (sets/(country+suffix)).is_file():raise SystemExit('Missing studio: '+country+suffix)
+for name in ['archive']+countries:
+ if not (sets/('thumb-'+name+'.webp')).is_file():raise SystemExit('Missing thumbnail: '+name)
+shutil.copy2(src/'Studio-Hinweise.txt',dest)
 shutil.copy2(root/'LIESMICH.txt',dest)
 archive=dest.parent/'KRYTH-Windows-x64-Standalone.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
