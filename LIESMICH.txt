@@ -1,18 +1,5 @@
-KRYTH Podcast-Studio 0.4.0 · Windows x64
-
-1. Das komplette ZIP in einen beschreibbaren Ordner entpacken.
-2. KRYTH.exe im entpackten Ordner öffnen. Die Unterordner müssen neben der EXE bleiben.
-3. Auf „Lokal bereit“ warten. P spielt eine Sprechprobe. L startet Lachen.
-4. Mit M das Mikrofon und mit C die Webcam einschalten. Über den Pfeil neben der Kamera „Sprache und Lachen justieren“ wählen und das Profil pro Figur speichern.
-
-5. Mit B oder „Studio wechseln“ die Galerie öffnen. Land und Stil wählen und mit „Studio übernehmen“ für die aktuelle Figur speichern.
-
-Python, Node.js und die Modelle sind enthalten. Keine Installation oder Paketdownloads erforderlich.
-Profile liegen unter resources\app\profile. Beim Aktualisieren in einen neuen Ordner entpacken und den alten Ordner als Sicherung behalten.
-Die Anwendung ist nicht signiert.
-
-Bühne und Webcam
-Varek, Veyra und Phoenix bieten Kostüme und Rock, Metal oder Pop. V startet Gesang, J den Tanz und Esc beendet die Aktion.
-Im Kameramenü „Oberkörper, Arme und Hände“ wählen. Beide Schultern und Hände zeigen. N setzt die Neutralposition. Bei Aktionen hat die Animation Vorrang. Verdeckungen und Perspektive können die Schätzung beeinflussen.
-Die Mondgruft und Día de Muertos sind unter „Studio wechseln“ verfügbar. Ohne gespeicherte Wahl erhalten Untoter und Voodoo-Puppe diese Kulissen automatisch.
-Musik und Gesang sind in WAV-Hinweise.txt beschrieben.
+KRYTH Podcast-Studio v0.5.0 | Windows 11 x64
+KRYTH.exe starten. Im portablen Betrieb den ganzen Ordner entpacken.
+Projekte vor Updates als .kryth und Figuren als .krythchar sichern.
+Quellcode nur mit vorheriger schriftlicher Erlaubnis verwenden. Siehe KRYTH-LICENSE.txt im Programmpaket bzw. LICENSE im Repository.
+https://github.com/kruemmel-python/Anime_Studio

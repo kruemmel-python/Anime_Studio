@@ -1,0 +1,37 @@
+#medOpen{white-space:nowrap}#medOpen svg{color:#efc37f}
+#neckSettings{position:fixed;z-index:60;top:82px;right:16px;width:318px;max-height:calc(100vh - 100px);overflow:auto;padding:18px;border:1px solid #494752;background:#1d1c24;border-radius:16px;box-shadow:0 12px 40px #0008;font-size:14px}
+#neckSettings h3,#neckSettings fieldset div{display:flex;align-items:center;justify-content:space-between;margin:0 0 10px}
+#neckSettings p{color:#8ee4c7;margin:6px 0 12px}
+#neckSettings fieldset{margin:16px 0 0;border:0;padding:0}
+#neckSettings label,#neckSettings small{display:block;margin:10px 0;color:#d4cee5}
+#neckSettings select,#neckSettings input,#neckLoad{width:100%;margin-top:7px}
+#neckSettings output{float:right;color:#c4acff}
+#neckSettings button{padding:0 12px;height:36px}
+#neckSettings #neckLoad{background:#cab6ff;color:#181527}
+@media(max-width:1350px){header .subtitle,header .divider{display:none}header{gap:12px;padding:0 16px}}
+@media(max-width:1120px){#medOpen span{display:none}}
+#medal{width:min(1090px,96vw);max-width:96vw;padding:22px;max-height:95vh;line-height:1.45}
+#medal h2{margin-bottom:18px}#medal h2 span{color:#a7a5b7;font:13px Inter;margin-right:auto;margin-left:16px}
+#medal .medLayout{display:grid;grid-template-columns:1fr 315px;gap:22px}
+#medal .medStage{position:relative;min-height:450px;background:radial-gradient(ellipse at 42% 38%,#313447,#101118 75%);border-radius:14px;overflow:hidden;border:1px solid #393946}
+#medal canvas{position:absolute;width:100%;height:100%;inset:0;cursor:grab}
+#medal .medEmpty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:14px;color:#c6c6d9;cursor:pointer;background:linear-gradient(130deg,#23263777,#191827aa)}
+#medal .medEmpty:before{content:'＋';font-size:38px;border:1px dashed #b6a3ea;width:86px;height:86px;line-height:86px;margin:auto;border-radius:50%;color:#cebaff}
+#medal .medEmpty strong{font:22px Space;color:white}#medal [hidden]{display:none!important}
+#medal .medTools{display:flex;flex-direction:column;gap:10px}
+#medal .medRow{display:flex;gap:8px;align-items:center}
+#medal .medRow>*{flex:1;min-width:0}#medal label{display:block;font:13px Inter;color:#d4d1e4;margin:0}
+#medal select{width:100%;height:35px;font-size:12px;margin-top:5px}
+#medal input[type=range]{display:block;width:100%;height:5px;margin:10px 0 5px}
+#medal output{float:right;color:#c5acff;font-weight:600}
+#medal .medBar{position:absolute;display:flex;gap:8px;bottom:15px;left:15px}
+#medal .medBar button{background:#171922d9;height:34px;font-size:12px}
+#medal .medBar button:hover{background:#494458}
+#medal .medPrimary{background:#cbb6ff;color:#151126}#medal button:disabled{opacity:.42}
+#medal .medNote{font-size:12px;color:#a8a7bc;margin:0}
+#medal .medStatus{margin-top:14px;font-size:13px;color:#88e4cf;overflow-wrap:anywhere}
+#medal .medThumb{width:44px;height:44px;object-fit:contain;flex:0 0 44px;background:#0e1016;border-radius:6px}
+#medal .medTools fieldset{margin:0;padding:0;border:0;display:grid;gap:11px;min-width:0}
+#medal details{font-size:13px;color:#cdc6e8}#medal summary{cursor:pointer}#medal details label{margin:8px 0}
+#medal .medStage.over{border-color:#bfa9ff}
+@media(max-height:790px){#medal{padding:14px}#medal h2{margin-bottom:8px}#medal .medTools fieldset{gap:7px}#medal .medStatus{margin-top:7px}#medal .medStage{min-height:385px}}

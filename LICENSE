@@ -1,0 +1,42 @@
+KRYTH – Proprietäre Lizenz für Quellcode und Software
+Copyright © 2026 Ralf Krümmel (kruemmel-python)
+Alle Rechte vorbehalten.
+
+1. Geltungsbereich
+Diese Bedingungen gelten für die eigenen, urheberrechtlich geschützten
+Bestandteile von KRYTH, soweit Ralf Krümmel darüber verfügen kann. KRYTH
+wird unter diesen Bedingungen nicht als Open-Source-Software angeboten.
+
+2. Quellcode
+Jede Nutzung des KRYTH-Quellcodes über das nachstehend ausdrücklich
+Erlaubte hinaus erfordert die vorherige ausdrückliche schriftliche
+Zustimmung des Rechteinhabers. Das gilt auch für private, nicht kommerzielle,
+wissenschaftliche und interne Zwecke. Insbesondere sind Übernahme in eigene
+Projekte, Kompilierung, Bearbeitung, Weitergabe, Veröffentlichung, Verkauf,
+Unterlizenzierung und Verwertung von Teilen oder abgeleiteten Fassungen
+ohne diese Zustimmung nicht gestattet. Die öffentliche Einsichtnahme
+und die von den GitHub-Nutzungsbedingungen eingeräumten Plattformrechte,
+einschließlich des Forkens auf GitHub, bleiben unberührt. Die Verfügbarkeit
+von Quelltexten und Entwicklerarchiven erteilt keine weitergehende Erlaubnis.
+
+3. Fertige Windows-Version
+Der Rechteinhaber erlaubt das Herunterladen, Installieren und Ausführen
+der offiziell veröffentlichten, unveränderten Windows-Version für den
+eigenen Gebrauch. Dies schließt das Speichern von Projekten und die Nutzung
+der vorgesehenen Exportfunktionen ein. Eine Berechtigung zur gesonderten
+Verwertung von Programmcode, zur Weiterverteilung der Software oder zur
+Entnahme und Weiterverteilung mitgelieferter Ressourcen ist damit nicht
+verbunden. An eigenen Eingaben der Nutzer beansprucht der Rechteinhaber
+keine Rechte. Rechte Dritter an verwendeten Inhalten sind zu beachten.
+
+4. Ausnahmen
+Zwingende gesetzliche Rechte und anderweitig wirksam eingeräumte Rechte
+bleiben unberührt. Bestandteile Dritter, insbesondere Bibliotheken,
+Laufzeiten, Modelle, Schriften und Medien, unterliegen ausschließlich ihren
+jeweiligen Bedingungen. Deren Lizenzhinweise bleiben gültig. Diese Lizenz
+beschränkt keine Rechte, die Dritte für ihre Bestandteile gewähren.
+
+5. Erlaubnis anfragen
+Kontakt über https://github.com/kruemmel-python/Anime_Studio/issues
+Bitte den gewünschten Umfang, Verwendungszweck und die betroffenen Teile
+angeben. Eine Anfrage allein begründet keine Erlaubnis.

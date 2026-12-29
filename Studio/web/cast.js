@@ -170,23 +170,33 @@ export async function loadGuest(loader,entry){
  return {scene,name,frame(cam){
   if(cam===2)return [1.05,4.35,0]
   return cam===0?[center,close,cx*unit]:[Math.min(1.63,(center+1.23)*.5),Math.max(2.65,close*1.25),cx*unit*.55]
- },pose(q,lateral,weights,lookup,mode){
+ },pose(q,lateral,weights,lookup,mode,signal){
+  const channel=n=>signal?.regions?.[n]||0
+  const avg=n=>(channel(n+'Left')+channel(n+'Right'))*.5
+  const offset=channel('mouthLeft')-channel('mouthRight')
+  const puff=channel('cheekPuff')
   const v=k=>weights[lookup[k]]||0
   const laugh=mode==='Laugh'
   const seal=cap(v('MBP')),round=cap(v('O')+v('U')),spread=cap(v('I')+.72*v('E'))
   const soundOpen=cap(v('jawOpen')+.82*v('AA')+.54*v('O')+.29*v('E')+.17*(v('U')+v('I'))+.24*(v('L')+v('TD')+v('KG'))+.11*(v('SZ')+v('FV')))*(1-seal)
-  const jaw=Math.pow(soundOpen*cfg.gain/(1+(cfg.gain-1)*soundOpen),animal?.64:.68)
+  const boost=(cfg.gain-1)*.52+(animal?.18:.12)
+  const jaw=soundOpen*(1+boost)/(1+boost*soundOpen)
   const smile=cap(v('smile')+(laugh?.22*jaw:0))
   const cheek=cap(v('cheekLift')+.47*smile+.12*jaw)
   const lids=[]
   for(const [side,sign] of [['R',-1],['L',1]]){
+   const suffix=sign>0?'Left':'Right'
+   const delta=n=>channel(n+suffix)-avg(n)
+   const localSmile=v('smile')+delta('mouthSmile')-delta('mouthFrown')+.25*delta('mouthDimple')+(laugh?.22*jaw:0)
+   const localCheek=cheek+delta('cheekSquint')
+   const localBrow=v('browRaise')+delta('browOuterUp')-delta('browDown')
    const blink=cap(v('blink.'+side))
    const squeeze=cap(.42*v('squint.'+side)+cfg.lift*cheek)
    const shut=blink+(1-blink)*squeeze
    lids.push(shut)
    const upper=bones['LidUpper_'+side],lower=bones['LidLower_'+side]
    const eye=bones['Eye_'+side]
-   eye.scale.y=1-.71*blink*blink
+   eye.scale.y=1-.71*blink*blink+.09*(1-blink)*channel('eyeWide'+suffix)
    upper.scale.y=1-.99*shut
    lower.scale.y=1-.97*shut
    // Upper lids travel farther. Cheeks push the lower lids up with a smile.
@@ -195,18 +205,18 @@ export async function loadGuest(loader,entry){
    move('LidLower_'+side,0,seamY+.037*radiusY*shut*(1-shut),-.022*radiusY*blink)
    const gaze=(1-blink)*(stiff?.07:.135)
    move('Eye_'+side,radiusX*gaze*v('gazeLR'),radiusY*gaze*v('gazeUD'),0)
-   move('Brow_'+side,sign*radiusX*.04*smile,radiusY*(.24*v('browRaise')+.12*smile-.035*blink),0)
-   move('Cheek_'+side,sign*radiusX*(.12*smile+.046*jaw),radiusY*cfg.lift*cheek,radiusY*.08*cheek)
-   move('Corner_'+side,sign*width*(.13*smile+.12*spread*cfg.purse-.23*round*cfg.purse+.035*jaw),
-    width*(cfg.lift*smile-.078*jaw),width*(.08*round*cfg.purse-.12*smile-.047*jaw))
+   move('Brow_'+side,sign*radiusX*.04*localSmile,radiusY*(.24*localBrow+.12*localSmile-.035*blink),0)
+   move('Cheek_'+side,sign*radiusX*(.12*localSmile+.046*jaw+.12*puff),radiusY*cfg.lift*localCheek,radiusY*(.08*localCheek+.18*puff))
+   move('Corner_'+side,width*.14*offset+sign*width*(.13*localSmile+.12*(spread+delta('mouthStretch'))*cfg.purse-.23*round*cfg.purse+.035*jaw),
+    width*(cfg.lift*localSmile-.078*jaw),width*(.08*round*cfg.purse-.12*localSmile-.047*jaw-.055*channel('mouthDimple'+suffix)))
   }
-  move('Nose',0,.026*width*cheek,.034*width*v('nasalFlare'))
+  move('Nose',.035*width*(channel('noseSneerLeft')-channel('noseSneerRight')),width*(.026*cheek+.05*avg('noseSneer')),.034*width*v('nasalFlare'))
   bones.Nose.scale.x=1+.065*v('nasalFlare')
   const travel=cfg.travel
   bones.Jaw.rotation.x=cfg.angle*jaw
-  move('Jaw',0,-travel*.23*jaw,0)
+  move('Jaw',width*.12*(channel('jawLeft')-channel('jawRight')),-travel*.23*jaw,width*.1*channel('jawForward'))
   // Teeth retract slightly on closure. Tongue tip articulates independently of the jaw.
-  const tip=cap(v('L')+.84*v('TD')+.42*v('SZ'))
+  const tip=cap(v('L')+.84*v('TD')+.42*v('SZ')+.16*v('I')+.09*v('E'))
   const dorsum=cap(v('KG')+.52*v('I')+.26*v('E'))
   const milk=cfg.teeth==='milk',cloth=cfg.teeth==='cloth'
   const exposure=T.MathUtils.smoothstep(jaw,.015,.32)
@@ -223,8 +233,8 @@ export async function loadGuest(loader,entry){
   bones.TongueRoot.scale.y=1+(cloth?.95:milk?.86:.72)*jaw
   bones.TongueRoot.scale.x=1+.1*smile-.16*round
   const forward=width*(.18*round-.04*spread)*cfg.purse
-  move('LipUpper',0,width*((animal?.032:.063)*jaw+.032*smile-.045*seal+.021*v('SZ')),forward)
-  move('LipLower',0,width*(.078*v('FV')+.043*seal-.023*jaw+.02*v('TD')),forward-.042*width*v('FV'))
+  move('LipUpper',width*.13*offset,width*(.06*avg('mouthUpperUp')+.04*channel('mouthShrugUpper')- .03*channel('mouthRollUpper')+(animal?.032:.063)*jaw+.032*smile-.045*seal+.021*v('SZ')),forward)
+  move('LipLower',width*.13*offset,width*(-.06*avg('mouthLowerDown')+.04*channel('mouthShrugLower')+.03*channel('mouthRollLower')+.078*v('FV')+.043*seal-.023*jaw+.02*v('TD')),forward-.042*width*v('FV'))
   for(const id of ['LipUpper','LipLower'])bones[id].scale.x=1+(.11*spread-.17*round)*cfg.purse+.055*smile
   u.expression.set(lids[0],lids[1],v('browRaise'),smile)
   u.voice.set(jaw,round*cfg.purse,seal,cfg.kind==='muzzle'?1:cfg.kind==='skull'?-1:0)

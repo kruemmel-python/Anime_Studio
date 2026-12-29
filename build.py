@@ -14,7 +14,7 @@ shutil.copytree(mods/'electron/dist',dest,ignore=shutil.ignore_patterns('default
 for name in ['@fontsource','@mediapipe','three','lucide','webm-muxer']:
  shutil.copytree(mods/name,app/'node_modules'/name)
 for folder in ['web','models']:shutil.copytree(src/folder,app/folder)
-for file in ['main.cjs','bridge.cjs','voice.py','package.json']:shutil.copy2(src/file,app/file)
+for file in ['main.cjs','bridge.cjs','character-save.cjs','medallion-save.cjs','film-save.cjs','project-ipc.cjs','project-store.cjs','voice.py','package.json']:shutil.copy2(src/file,app/file)
 for f in (root/'characters/Articulated').glob('*.glb'):
  out=dest/'resources/characters/Articulated'/f.name
  out.parent.mkdir(parents=True,exist_ok=True)
@@ -46,6 +46,9 @@ for name in ['archive','crypt','ofrenda']+countries:
  if not (sets/('thumb-'+name+'.webp')).is_file():raise SystemExit('Missing thumbnail: '+name)
 shutil.copy2(src/'Studio-Hinweise.txt',dest)
 shutil.copy2(root/'LIESMICH.txt',dest)
+shutil.copy2(root/'LICENSE',dest/'KRYTH-LICENSE.txt')
+for name in ['creator/editor.js','creator/editor.css','creator/model.js','creator/head.js','creator/body.js','creator/hair.js','creator/accessories.js','creator/wind.js','studios/saloon.glb','studios/walkueren.glb','Western.glb'.lower(),'Seraph_Onyx.glb']:
+ assert (app/'web'/name).is_file(),name
 archive=dest.parent/'KRYTH-Windows-x64-Standalone.zip'
 with zipfile.ZipFile(archive,'w',zipfile.ZIP_DEFLATED,compresslevel=2) as z:
  for f in sorted(dest.rglob('*')):

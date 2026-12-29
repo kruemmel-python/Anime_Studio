@@ -1,3 +1,5 @@
+import {audioBands,createArticulation} from './articulation.mjs'
+const mouth=createArticulation()
 import {profile,calibrating,heardWords,profileVersion} from './calibration.js'
 let lastLaughScore=0
 import {cameraLag} from './camera.js'
@@ -8,9 +10,11 @@ import {Muxer,ArrayBufferTarget} from '../node_modules/webm-muxer/build/webm-mux
 const $=id=>document.getElementById(id)
 const status=(text,on=false)=>{$('status').lastElementChild.textContent=text;$('status').classList.toggle('ready',on)}
 const warn=t=>$('hint').textContent=t
-let samplerReady,ctx,an,processor,output,track,source,stream,rec,recording=false,mode='mic',active=false,seq=0,transcript='',partial='',ready=false,origin=0,uiTime=0,laughLock=0,speech=0,level=0,current='AA'
-const file=new Audio(),meter=Array.from({length:36},()=>$('meter').appendChild(document.createElement('b')))
-const spec=new Uint8Array(512),wave=new Float32Array(1024)
+let samplerReady,ctx,an,processor,output,track,source,stream,rec,recording=false,mode='mic',active=false,seq=0,transcript='',partial='',ready=false,origin=0,uiTime=0,laughLock=0,speech=0,level=0
+export const file=new Audio()
+export const usingWav=()=>mode==='wav'
+const meter=Array.from({length:36},()=>$('meter').appendChild(document.createElement('b')))
+const spec=new Float32Array(512),wave=new Float32Array(1024)
 const stamp=t=>[Math.floor(t/3600),Math.floor(t/60)%60,Math.floor(t)%60].map(n=>('0'+n).slice(-2)).join(':')
 const bar=e=>e.style.setProperty('--pct',(e.value/e.max*100)+'%')
 let hand=()=>{},captureFrame=null
@@ -76,9 +80,9 @@ function end(){
 function anSafe(t){try{t.disconnect(an)}catch{}}
 const history=[]
 let version=-1
-let autoDelay=0,lastRms=0
+let autoDelay=0
 function begin(){
- heardWords('',true);lastLaughScore=0;history.length=0;level=0;lastRms=0;autoDelay=0
+ heardWords('',true);lastLaughScore=0;history.length=0;level=0;mouth.reset();autoDelay=0
  seq++;studio.audio({id:seq,reset:true});active=true;warn('')
 }
 async function toggleMic(){
@@ -101,19 +105,24 @@ async function devices(){
  d.replaceChildren(new Option('Standardmikrofon',''),...inputs.map((x,i)=>new Option(x.label||'Eingang '+(i+1),x.deviceId)))
  d.value=value
 }
-function change(m){
+function change(m,resume=true){
  if(mode===m)return
  if(!file.paused)file.pause()
  end();mode=m;warn('');$('micro').hidden=m!=='mic';$('file').hidden=m!=='wav'
  if(m==='mic')cancelScan()
- else if(file.src&&$('play').disabled)scanWav()
+ else if(resume&&file.src&&$('play').disabled)scanWav()
  for(let n of ['mic','wav'])$(n).classList.toggle('on',m===n)
 }
+import {matches} from './allein-score.js'
+import {songName} from './village.js'
 export function loadWav(blob){
- change('wav');file.pause();end()
+ if(songName(blob.name))$('wavMode').value='vocals'
+ if(matches(blob))$('wavMode').value='vocals'
+ change('wav',false);file.pause();end()
  if(file.src)URL.revokeObjectURL(file.src)
  $('play').disabled=true;$('choose').lastElementChild.textContent=blob.name||'Probe.wav'
  $('rescan').hidden=$('wavMode').value==='speech'
+ file.dispatchEvent(new CustomEvent('song',{detail:blob}))
  file.src=URL.createObjectURL(blob);file.load();scanWav(blob)
 }
 async function togglePlay(){
@@ -142,7 +151,7 @@ export function setupAudio(canvas,action){
  $('headMusic').onchange=()=>{$('headPower').hidden=$('headMusic').value==='off'}
  $('musicPower').oninput=()=>{bar($('musicPower'));$('musicValue').textContent=$('musicPower').value+' %'}
  $('wavMode').onchange=()=>{file.pause();end();$('rescan').hidden=!file.src||$('wavMode').value==='speech';scanWav()}
- $('rescan').onclick=()=>{file.pause();end();scanWav(null,true)}
+ $('rescan').onclick=()=>{file.pause();end();scanWav(null,!$('vocalStatus').dataset.failed)}
  file.onpause=()=>{if(mode==='wav'&&active)end()}
  file.onerror=()=>{end();warn('Diese WAV-Datei konnte nicht geladen werden.')}
  file.onloadedmetadata=()=>{$('duration').textContent=stamp(file.duration).slice(3);$('seek').max=file.duration;metadataReady()}
@@ -224,28 +233,21 @@ function paintRec(){
  $('tagtext').textContent=recording?'REC':'Vorschau'
  $('tagtext').parentElement.classList.toggle('live',recording)
 }
-export function audioState(time,dt=1/60){
+export function audioState(time,dt=1/60,offline,spoken){
+ if(Number.isFinite(offline)){
+  const f=vocalFrame(offline)??spoken,rms=f?.energy||0
+  if(offline===0)mouth.reset()
+  const a=mouth.sample(rms,f?.bands||[],dt,.009,2.8)
+  return {...a,bands:f?.bands||[],level:$('lips').checked?a.level:0,visemes:$('lips').checked?a.visemes:{},music:[0,0,0],beat:musicBeat(offline),rms,power:+$('power').value/75,baseline:0,faceDelay:0,vocalOnly:!!f,mic:false,speech:0,laugh:0,active:true}
+ }
  let rms=0
  const vocal=active&&mode==='wav'&&vocalFrame(file.currentTime)
  if(an&&active){
-  an.getFloatTimeDomainData(wave);an.getByteFrequencyData(spec)
+  an.getFloatTimeDomainData(wave);if(!vocal)an.getFloatFrequencyData(spec)
   rms=Math.sqrt(wave.reduce((s,n)=>s+n*n,0)/wave.length)
-  const band=(l,h)=>{let energy=0;for(let i=Math.round(l*1024/ctx.sampleRate);i<h*1024/ctx.sampleRate;i++)energy+=spec[i]**2;return energy/(h-l)}
-  let bass=band(120,450),mid=band(450,950),high=band(1600,3200),hiss=band(4300,8000)
-  const burst=rms>.022&&rms>lastRms*2.7
-  current=rms<.013&&lastRms>.028?'MBP':
-   burst&&high>mid*.65?'TD':burst&&mid>bass*.7?'KG':
-   hiss>mid*.42&&hiss>600&&rms<.05?'FV':
-   high<mid*.24&&mid>bass*.55&&mid<bass*.86?'L':
-   hiss>mid*.63&&hiss>800?'SZ':high>mid*.92?'I':mid>bass*1.17?'AA':high>mid*.43?'E':mid<bass*.22?'U':'O'
  }
  const inputRms=rms
- if(vocal){
-  rms=vocal.rms
-  current=rms<.013&&lastRms>.028?'MBP':vocal.shape
- }
- const closing=current==='MBP'&&lastRms>.028
- lastRms=rms
+ if(vocal)rms=vocal.rms
  level+=(Math.min(1,Math.sqrt(Math.max(0,rms-(mode==='mic'?profile.noise:.009)))*(mode==='mic'?profile.mic:2.8))-level)*.72
  if(time-uiTime>54){
   uiTime=time;let dB=20*Math.log10(inputRms||1e-6)
@@ -255,8 +257,10 @@ export function audioState(time,dt=1/60){
   $('time').textContent=stamp(recording?(time-origin)/1000:mode==='wav'?file.currentTime:0)
  }
  let baseline=0,faceDelay=0
- if(version!==profileVersion){history.length=0;version=profileVersion;laughLock=0;lastLaughScore=0}
- let articulation={level:closing?Math.max(.38,level):level,shape:current}
+ if(version!==profileVersion){mouth.reset();history.length=0;version=profileVersion;laughLock=0;lastLaughScore=0}
+ const bands=vocal?vocal.bands:active&&an?audioBands(spec,ctx.sampleRate):[]
+ let articulation=mouth.sample(vocal?vocal.energy:rms,bands,dt,
+  mode==='mic'?profile.noise:.009,mode==='mic'?profile.mic:2.8)
  if(active&&mode==='mic'){
   const lag=cameraLag()
   const latency=1000*(stream?.getAudioTracks()[0]?.getSettings().latency||0)
@@ -273,7 +277,7 @@ export function audioState(time,dt=1/60){
  }
  const music=musicPose(dt,mode==='wav'?$('headMusic').value:'off',+$('musicPower').value/100,
   musicBeat(file.currentTime),active&&!file.paused?inputRms:0)
- return {music,beat:mode==='wav'&&active&&!file.paused?musicBeat(file.currentTime):null,baseline,faceDelay,vocalOnly:!!vocal,mic:active&&mode==='mic',speech,rms,laugh:lastLaughScore,level:$('lips').checked?articulation.level:0,shape:articulation.shape,power:+$('power').value/75,active}
+ return {music,bands,sample:{energy:rms,rms,bands},beat:mode==='wav'&&active&&!file.paused?musicBeat(file.currentTime):null,baseline,faceDelay,vocalOnly:!!vocal,mic:active&&mode==='mic',speech,rms,laugh:lastLaughScore,level:$('lips').checked?articulation.level:0,shape:articulation.shape,visemes:$('lips').checked?articulation.visemes:{},power:+$('power').value/75,active}
 }
 export const isRecording=()=>recording
 

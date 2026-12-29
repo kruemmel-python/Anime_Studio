@@ -82,32 +82,95 @@ def vocal_frames(raw,force=False):
   if separator.get_providers()[0]=='CPUExecutionProvider':raise
   separator=make_separator(False)
   prediction=infer()
- # Parseval energy from the separated spectrum. Never export or replay the stem.
- def power(a):
-  return np.sum(a[0,:,:,16:240]**2,axis=0).T/(nfft*np.sum(window**2))
- vocals=power(prediction)
- rms=np.sqrt(vocals.sum(axis=1))
- ratio=rms/(np.sqrt(power(data).sum(axis=1))+1e-6)
- rms*=np.clip((ratio-.055)/.13,0,1)
- # Suppress narrow test tones and broadband noise which can bleed into MDX.
- total=vocals.sum(axis=1)+1e-12
- peak=vocals.argmax(axis=1)[:,None]
- pure=(vocals*(abs(np.arange(3072)-peak)<=3)).sum(axis=1)/total
- flat=np.exp(np.log(vocals[:,:1000]+1e-14).mean(axis=1))/(vocals[:,:1000].mean(axis=1)+1e-14)
- rms[(pure>.985)|(flat>.24)]=0
- def band(lo,hi):
-  return np.sqrt(vocals[:,round(lo*nfft/44100):round(hi*nfft/44100)].mean(axis=1))
- bass,mid,high,hiss=[band(*pair) for pair in [(120,450),(450,950),(1600,3200),(4300,8000)]]
- shapes=np.select([hiss>mid*.62,high>mid*.92,mid>bass*1.17,high>mid*.43,mid<bass*.22],['SZ','I','AA','E','U'],'O')
+ # Reconstruct the continuous mono vocal signal by weighted overlap-add.
+ # The MDX context on either side keeps the analysis centred at block edges.
+ phase=prediction[0].reshape(2,2,3072,256).mean(axis=0)
+ waves=np.fft.irfft((phase[0]+1j*phase[1]).T,n=nfft,axis=1)
+ stem=np.zeros(x.shape[1]+nfft)
+ for i,w in enumerate(waves):
+  stem[i*hop:i*hop+nfft]+=w*window
+ stem=stem[nfft//2:nfft//2+x.shape[1]]*(hop/np.sum(window**2))
+ centers=np.arange(16,240)*hop
+ def windows(signal,size):
+  return np.lib.stride_tricks.sliding_window_view(signal,size)[centers-size//2]
+ def energy(signal,size):
+  power=np.r_[0.,np.cumsum(np.square(signal,dtype=np.float64))]
+  return np.sqrt(np.maximum(0,(power[centers+size//2]-power[centers-size//2])/size))
+ # Require sustained separation from the backing track. A single loud guitar
+ # transient is insufficient. Use the mix only as the reference for rejection.
+ rms=energy(stem,8*hop)
+ reference=np.sqrt((energy(x[0],8*hop)**2+energy(x[1],8*hop)**2)*.5)
+ ratio=rms/(reference+1e-6)
+ # Recheck uncertain passages with the speech/singing classifier on vocals.
+ confidence=np.zeros(len(rms))
+ if np.any((ratio>.12)&(ratio<.4)):
+  offsets=np.arange(15600)*44100/16000
+  positions=np.arange(0,len(stem)-offsets[-1],11*hop,dtype=int)
+  idx=np.arange(len(stem))
+  scores=[]
+  for start in positions:
+   clip=np.interp(start+offsets,idx,stem).astype('f')
+   net.set_tensor(inp,clip);net.invoke()
+   row=net.get_tensor(out)[0]
+   scores.append(max(row[:13].max(),row[24:33].max()))
+  confidence=np.interp(centers,positions+offsets[-1]/2,scores)
+ support=np.clip((confidence-.28)/.42,0,1)
+ gate=np.clip((ratio-.26+.14*support)/.15,0,1)
+ gate=gate*gate*(3-2*gate)
+ # Retain short consonants flanked by clear vocals, reject isolated leakage.
+ padded=np.pad(gate,2,mode='edge')
+ gate=np.median(np.lib.stride_tricks.sliding_window_view(padded,5),axis=1)
+ # Drop brief low-confidence remnants away from a vocal phrase.
+ nearby=np.lib.stride_tricks.sliding_window_view(np.pad(gate,5,mode='edge'),11)
+ gate[(nearby.max(axis=1)<.55)&((nearby>.1).sum(axis=1)<5)&(support<.1)]=0
+ short=windows(stem,1536)
+ spectrum=np.abs(np.fft.rfft(short*np.hanning(1536),axis=1))**2
+ peak=spectrum.argmax(axis=1)[:,None]
+ pure=(spectrum*(abs(np.arange(spectrum.shape[1])-peak)<=1)).sum(axis=1)/(spectrum.sum(axis=1)+1e-12)
+ flat=np.exp(np.log(spectrum[:,:200]+1e-14).mean(axis=1))/(spectrum[:,:200].mean(axis=1)+1e-14)
+ gate[(pure>.985)|(flat>.4)]=0
+ rms*=gate
+ short_rms=energy(stem,hop)*gate
+ edges=[85,340,530,780,1150,1650,2400,3500,5000,8500]
+ bands=np.stack([np.sqrt(spectrum[:,round(l*1536/44100):round(h*1536/44100)].mean(axis=1)) for l,h in zip(edges,edges[1:])],axis=1)
+ packed=np.rint(255*bands/(bands.max(axis=1,keepdims=True)+1e-9)).astype(int)
+ # Retain the coarse label for compatibility with the frame format.
+ bass,mid,high,hiss=bands[:,0],bands[:,2],bands[:,5],bands[:,8]
+ shapes=np.select([short_rms<.009,hiss>mid*.62,high>mid*.92,mid>bass*1.17,high>mid*.43,mid<bass*.22],['MBP','SZ','I','AA','E','U'],'O')
  return dict(music=music,engine='GPU' if separator.get_providers()[0]=='DmlExecutionProvider' else 'CPU',
-             frames=[[round(float(v),5),str(shape)] for v,shape in zip(rms,shapes)])
+             frames=[[round(float(v),5),str(shape),round(float(short_rms[i]),5),*packed[i].tolist()] for i,(v,shape) in enumerate(zip(rms,shapes))])
+
+def emotion_features(raw):
+ # Separate recognizer state preserves a simultaneous microphone session.
+ pcm=np.frombuffer(raw,'<i2')
+ if pcm.size>16000*24: raise ValueError("Abschnitt zu lang")
+ words=KaldiRecognizer(de,16000)
+ words.SetWords(True)
+ segments=[]
+ for i in range(0,len(raw),8000):
+  if words.AcceptWaveform(raw[i:i+8000]):
+   segments.extend(json.loads(words.Result()).get("result",[]))
+ segments.extend(json.loads(words.FinalResult()).get("result",[]))
+ values=[]
+ for i in range(0,len(pcm),8000):
+  data=np.zeros(15600,dtype=np.float32)
+  section=pcm[i:i+15600]
+  data[:len(section)]=section.astype(np.float32)/32768
+  net.set_tensor(inp,data);net.invoke()
+  logits=net.get_tensor(out)[0]
+  values.append([float(x) for x in logits[271:277]])
+ return dict(words=[dict(time=w["start"],word=w["word"]) for w in segments if w["conf"]>.48],
+             scores=np.mean(values,axis=0).tolist() if values else [0]*6)
 
 if __name__=='__main__':
  reset();send(ready=True)
  for line in sys.stdin:
   try:
    p=json.loads(line)
-   if 'scan' in p:
+   if 'scan' in p and p.get('film'):
+    try:send(scan=p['scan'],**emotion_features(base64.b64decode(p['pcm'])))
+    except Exception as e:send(scan=p['scan'],failed=str(e))
+   elif 'scan' in p:
     try:send(scan=p['scan'],**vocal_frames(base64.b64decode(p['pcm']),p.get('force',False)))
     except Exception as e:send(scan=p['scan'],failed=str(e))
    elif p.get("reset"):reset()

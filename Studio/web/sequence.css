@@ -1,0 +1,75 @@
+#score,#clipPanel{display:none}
+.composing .acts,.composing main>aside{display:none}
+.composing #score,.composing #clipPanel{display:flex;flex-direction:column;gap:10px;padding:15px;min-width:0}
+.composing .left{min-width:0}
+.composing #compose,#seqPlay{background:#c9b5ff;color:#241e37}
+#compose{height:40px;padding:0 12px;gap:7px;font-size:13px}
+#compose svg{width:17px}
+#clipPanel{overflow:auto;scrollbar-width:thin}
+#clipPanel h2,#clipPanel h3{margin:0}
+#clipPanel h3{font-size:13px;color:#dacbff}
+#score button,#clipPanel button{height:32px;padding:0 10px;font-size:12px;border-radius:8px;white-space:nowrap}
+.seqRow{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px;color:#b9b6c8}
+#seqStatus{font-size:12px;color:#82dfc4;min-height:16px;overflow-wrap:anywhere;flex-shrink:0}
+#seqRetry[hidden]{display:none}
+#clipPanel #seqRetry{background:#cab6ff;color:#201831;flex-shrink:0}
+#library{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:104px;flex:1;scrollbar-width:thin}
+#library button{display:flex;gap:9px;min-height:34px;justify-content:flex-start;text-transform:capitalize}
+#library small{margin-left:auto;color:#bfb9cf}
+#library b{color:#d4beff}
+#settingsClip{margin:0;border:0;padding:0;display:grid;gap:12px;min-width:0}
+#fields{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#fields label{display:block;font-size:12px;color:#b7b2c8}
+#fields input{display:block;margin-top:4px;background:#121218;border:1px solid #3c3948;color:white;border-radius:7px;width:100%;padding:6px 9px}
+#seqPlay{width:76px}
+#counter{font-size:14px;color:#fff;font-variant-numeric:tabular-nums}
+#scrollScore{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;background:#111119;border-radius:7px;flex:none}
+#ruler{position:relative;padding-bottom:5px}
+#waveform{display:block;cursor:crosshair;touch-action:none}
+#lane{position:relative;height:38px;overflow:hidden}
+#score #lane button{position:absolute;top:0;width:auto;min-width:0;display:block;text-overflow:ellipsis;overflow:hidden;cursor:grab;height:38px;text-align:left;background:#443361;border:0;outline:1px solid #7864a2;outline-offset:-1px;border-radius:4px;color:#efebff;padding:0;text-indent:5px}
+#score #lane button:nth-child(even){background:#243e50;outline-color:#487790}
+#score #lane button.picked{outline:2px solid #d5baff;outline-offset:-2px;background:#664d94}
+#needle{position:absolute;top:0;bottom:0;width:2px;background:#ff9288;pointer-events:none}
+#songLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#coverage{flex-shrink:0}
+#clipPanel button:disabled,#score button:disabled{opacity:.42}
+@media(max-width:1250px){#compose svg{display:none}#compose{font-size:11px;padding:0 6px}#clipPanel button{padding:0 7px}}
+
+.composing .viewbottom .cams{left:auto;right:16px;bottom:72px;transform:none;display:flex;flex-direction:column;align-items:stretch}
+.composing .cams button{justify-content:flex-start;height:30px}
+#fields label{margin:0;line-height:1.3}
+#fields input{height:31px;min-width:0}
+#clipPanel h2{flex:none}
+#clipPanel h3{line-height:1.2}
+#lane button.playing{box-shadow:inset 0 -3px #79ecd2}
+#score #fillSong{height:25px;font-size:11px}
+#score [hidden],#compose[hidden]{display:none}
+#clipPanel .seqRow button{flex:1}
+#clipPanel #seqStatus{font-size:11px}
+#clipPanel #settingsClip{margin:0}
+.composing #clipPanel{gap:8px}
+#settingsClip,#fields{gap:7px}
+@media(max-height:800px){.composing #clipPanel{gap:5px;padding:10px}#fields input{height:26px}#library{min-height:75px}}
+
+#score #editTools{gap:5px;flex-wrap:wrap}
+#score #editTools button{height:27px;font-size:12px;padding:0 10px}
+#score #editTools [data-edit="back"]{margin-left:auto}
+#score #editTools [data-edit="back"],#score #editTools [data-edit="forward"]{font-size:17px}
+#score [data-edit="delete"]{color:#ffa7a0}
+#score [data-edit="paste"]:enabled{color:#9fe8d3}
+#score #clipMenu{position:fixed;z-index:1500;min-width:215px;border-radius:12px;padding:6px;border:1px solid #494551;background:#1f1f29;box-shadow:0 10px 32px #0009}
+#score #clipMenu button{display:flex;justify-content:space-between;width:100%;border:0;background:transparent}
+#score #clipMenu button:hover:enabled,#score #editTools button:hover:enabled{background:#483964}
+#clipMenu small{color:#bfb7cf;margin-left:20px}
+#score #lane button.picked{background:#624a8e}
+@media(max-height:820px){.composing #score{gap:6px;padding:10px}}
+#templateRow{flex:none;gap:12px}
+#seqTemplate{height:32px;min-width:0;flex:1;background:#292932;color:#f1eefb;border:1px solid #494752;border-radius:8px;font-size:13px;padding:0 8px}
+#soloTitle{max-width:45vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#clipPanel #generateSong{background:#c9b5ff;color:#241e37;flex:none;font-weight:650}
+#clipPanel #generateSong:hover:enabled{background:#dfceff}
+.soloLabel{display:none}
+.allein .viewbottom .name,.allein .viewbottom .cams,.allein #rooms,.allein #reset{display:none!important}
+.allein .soloLabel{display:grid;gap:4px;font-size:16px;font-weight:600;color:white;text-shadow:0 1px 5px #000}
+.allein .soloLabel small{font-size:12px;color:#c9cce0;font-weight:400}

@@ -1,3 +1,5 @@
+import {village} from './village.js'
+import {arena} from './onyx-arena.js'
 import {stages,preferredStage,buildStage} from './memorial-stages.js'
 import {surface,bloom} from './set-light.js'
 import * as T from 'three'
@@ -11,8 +13,13 @@ export const rooms={
  norway:['Norwegen','Nordlicht und Schiefer'],
  mexico:['Mexiko','Terrakotta-Hof'],
  morocco:['Marokko','Mosaikgalerie'],
+ walkueren:['Walkürenfels','Onyx · Gesang am Standmikrofon'],
+ bastion:['Sternenbastion','Seraph · 84 m Flugfläche'],
+ saloon:['Western-Saloon','Wilder Westen · Holz und Laternenlicht'],
  ...stages
 }
+const fixedRooms=new Set(['archive','bastion','walkueren','saloon'])
+const saloonURL='./studios/saloon.glb'
 export const genres={auto:'Automatisch',science_fiction:'Science-Fiction',fantasy:'Fantasy',historical:'Historisch',contemporary:'Modern',neutral:'Neutral'}
 const mood={
  science_fiction:[0xbcdcff,1.08,.32,.4],
@@ -94,12 +101,47 @@ export function prepareRoom(group,key,genre,wall,interior){
  return group
 }
 export function disposeRoom(group){
- const geometry=new Set(),materials=new Set()
- group.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.isMesh)geometry.add(o.geometry);if(o.isMesh||o.isSprite)materials.add(o.material)})
+ if(group.userData.saloonSource)group.userData.saloonDisposed=true
+ const geometry=new Set(),materials=new Set(),textures=new Set(),images=new Set()
+ group.traverse(o=>{
+  if(o.isSkinnedMesh)o.skeleton?.dispose()
+  if(o.isInstancedMesh||o.isLight)o.dispose?.()
+  if(o.isMesh||o.isPoints||o.isLine)geometry.add(o.geometry)
+  if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
+ })
  geometry.forEach(g=>g.dispose())
- materials.forEach(m=>{m.map?.dispose();m.dispose()})
+ for(const m of materials){
+  for(const [key,value] of Object.entries(m))if(value?.isTexture&&key!=='envMap')textures.add(value)
+  m.dispose()
+ }
+ for(const texture of textures){
+  if(group.userData.saloonSource&&texture.image?.close)images.add(texture.image)
+  texture.dispose()
+ }
+ for(const image of images)image.close()
 }
 export async function makeRoom(loader,key,style){
+ if(key==='saloon'){
+  const source=loader.manager.resolveURL(saloonURL)
+  const {scene}=await loader.loadAsync(saloonURL)
+  scene.userData.saloonSource=source
+  scene.traverse(o=>{
+   // Match the photometric Blender lights to KRYTH's studio exposure.
+   if(o.isPointLight)o.intensity/=1450
+   if(!o.isMesh)return
+   o.receiveShadow=true
+   if(o.name==='Fundament')o.material=new T.MeshBasicMaterial({color:0x1e1009})
+   if(o.material.name==='Dielen'){
+    // Keep the blue studio rim light off the worn, matte floor.
+    const original=o.material
+    o.material=new T.MeshPhysicalMaterial({map:original.map,vertexColors:true,roughness:.88,specularIntensity:.035})
+    original.dispose()
+   }
+  })
+  return scene
+ }
+ if(key==='walkueren')return village(loader)
+ if(key==='bastion')return arena()
  if(Object.hasOwn(stages,key))return buildStage(key,style)
  const url=key==='archive'?'./Archiv.glb':'./studios/'+key+'-'+style+'.glb'
  const glb=await loader.loadAsync(url)
@@ -131,16 +173,16 @@ export function setupRooms(world,loader,original,renderer){
  const storage=id=>'kryth.studio.v1.'+id
  const resolve=(id,s)=>s==='auto'?autoStyle(id):s
  const error=$('roomError')
- const label=()=>{$('roomName').textContent=rooms[chosen][0];$('roomDetails').textContent=chosen==='archive'?rooms.archive[1]:genres[resolve(presenter,style)]}
+ const label=()=>{$('roomName').textContent=rooms[chosen][0];$('roomDetails').textContent=fixedRooms.has(chosen)?rooms[chosen][1]:genres[resolve(presenter,style)]}
  function mark(){
   for(const button of grid.children)button.setAttribute('aria-pressed',String(button.dataset.room===pending))
-  genre.disabled=pending==='archive'
-  $('roomNote').textContent=pending==='archive'?'Das Originalstudio hat einen festen Stil.':rooms[pending][1]+' · '+genres[resolve(presenter,genre.value)]
+  genre.disabled=fixedRooms.has(pending)
+  $('roomNote').textContent=genre.disabled?rooms[pending][1]:rooms[pending][1]+' · '+genres[resolve(presenter,genre.value)]
  }
  for(const [key,[country,title]] of Object.entries(rooms)){
   const b=document.createElement('button')
   b.type='button';b.dataset.room=key
-  b.innerHTML='<img alt="" src="./studios/thumb-'+key+'.webp"><span>'+country+'</span><small>'+title+'</small>'
+  b.innerHTML=(key==='bastion'?'<div style="background:radial-gradient(circle at 34% 39%,#ffecd3 0 7%,transparent 7.5%),linear-gradient(#181833,#ae5e72 65%,#211d34 66%);height:clamp(72px,13vh,124px)"></div>':'<img alt="" src="./studios/thumb-'+key+'.webp">')+'<span>'+country+'</span><small>'+title+'</small>'
   b.onclick=()=>{pending=key;mark()}
   grid.append(b)
  }
@@ -148,7 +190,8 @@ export function setupRooms(world,loader,original,renderer){
  genre.onchange=mark
  async function choose(key,s,id,save){
   const seq=++serial
-  if(key!==chosen||key!=='archive'&&resolve(id,s)!==resolve(presenter,style)){
+  const changedSource=key==='saloon'&&active.userData.saloonSource!==loader.manager.resolveURL(saloonURL)
+  if(key!==chosen||changedSource||!fixedRooms.has(key)&&resolve(id,s)!==resolve(presenter,style)){
    const next=await makeRoom(loader,key,resolve(id,s))
    if(seq!==serial){disposeRoom(next);return false}
    renderer.shadowMap.needsUpdate=true
@@ -162,7 +205,7 @@ export function setupRooms(world,loader,original,renderer){
   let saved
   try{saved=JSON.parse(localStorage.getItem(storage(id)))}catch{}
   const valid=saved&&Object.hasOwn(rooms,saved.key)&&Object.hasOwn(genres,saved.style)
-  const fallback=preferredStage(id)??(Object.hasOwn(stages,chosen)?'archive':chosen)
+  const fallback=id==='western'?'saloon':id==='onyx'?'bastion':preferredStage(id)??(Object.hasOwn(stages,chosen)||['bastion','walkueren'].includes(chosen)?'archive':chosen)
   try{await choose(valid?saved.key:fallback,valid?saved.style:'auto',id,false)}
   catch(e){
    console.warn('Studiowechsel',e.message)
@@ -188,7 +231,7 @@ export function setupRooms(world,loader,original,renderer){
  }
  dialog.onclose=()=>{$('rooms').blur()}
  label()
- return {restore,choose,get active(){return active}}
+ return {restore,choose,snapshot:()=>({key:chosen,style,presenter,genre:resolve(presenter,style)}),get active(){return active}}
 }
 
 

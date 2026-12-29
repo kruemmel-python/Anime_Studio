@@ -1,0 +1,59 @@
+#projectSlot:empty,[hidden]#filmControls,[hidden]#filmLanes{display:none!important}
+#filmTabs,.filmSection,.filmChecks{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+#filmTabs{padding:3px;background:#101018;border-radius:10px}
+#filmTabs button{flex:1;background:transparent;border:none;color:#b8b8c5}
+#filmTabs button.selected{background:#39364b;color:white}
+#clipPanel.filming>:not(h2,#filmTabs,#filmControls){display:none}
+#filmControls{display:grid;gap:10px;font-size:12px;min-width:0}
+#filmControls label,#filmControls details{color:#c3c4d2}
+#filmControls label{display:block;min-width:0;margin:0;font:500 12px/1.35 Inter,sans-serif}
+#filmControls .filmChecks label{display:flex;align-items:center;gap:5px;font-size:11px}
+#filmControls .filmChecks input{appearance:auto;width:14px;height:14px;margin:0;accent-color:#c9b5ff}
+#filmControls .filmChecks input:before,#filmControls .filmChecks input:after{display:none}
+#filmControls .filmGrid select,#filmControls .filmGrid input[type=number]{height:32px}
+#filmControls #keyPercent{float:right}
+#filmControls #ensembleSlot{margin-left:auto}
+#filmControls #ensembleSlot button{font-size:11px;padding:0 6px}
+#filmControls .filmGrid input[type=range]{display:block;height:4px;margin:12px 0}
+#clipPanel.filming{overflow-x:hidden}
+#filmControls input[type=range]::-webkit-slider-runnable-track{background:#565064;border-radius:4px}
+#filmControls #keyPower{margin:8px 0}
+#filmControls .filmSection{min-width:0}
+#filmControls #keySet,#filmControls #keyCopy,#filmControls #keyPaste,#filmControls #keyDel{font-size:11px;padding:0 4px}
+#filmControls summary{padding:4px 0}
+#clipPanel #templateRow{margin:0}
+#filmControls summary{cursor:pointer;color:#d4beff}
+#filmControls textarea,#filmControls select,#filmControls input[type=number]{background:#121219;border:1px solid #42414e;color:white;min-width:0;border-radius:6px;font:inherit;width:100%;padding:5px;margin-top:3px}
+#filmControls input[type=range]{width:100%;margin:5px 0 0;accent-color:#c9b5ff}
+#filmControls input[type=checkbox]{accent-color:#c9b5ff}
+#filmControls #filmSize{width:auto;flex:1}
+#filmControls .primary{background:#c9b5ff;color:#241e37;font-weight:650}
+#filmControls button{flex:1;padding:0 6px}
+#filmControls b{margin-right:auto}
+#filmControls #keyUndo,#filmControls #keyRedo{flex:0 0 33px}
+#filmControls button:disabled{opacity:.42}
+#filmControls #filmStatus{color:#83dfc4;font-size:11px;line-height:1.42;overflow-wrap:anywhere}
+#analysisResult{max-height:120px;overflow:auto;line-height:1.7;color:#d2c8e5}
+.filmGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.filmEdit #score{gap:4px;padding:10px}
+.filmEdit #editTools,.filmEdit #lane{display:none}
+.filmEdit #scrollScore{height:56px;min-height:56px}
+#filmLanes{height:clamp(113px,19vh,239px);overflow:auto;scrollbar-width:thin;position:relative;background:#121219;border-radius:7px}
+#filmLanes .strip{display:flex;align-items:center;height:28px;border-bottom:1px solid #31313b;font-size:11px}
+#filmLanes .strip.current{background:#302e41}
+#filmLanes .strip.mute{opacity:.48}
+#filmLanes .strip button{height:23px;border:0;border-radius:4px;background:none;padding:0 5px;color:#ddd;font-size:11px}
+#filmLanes .strip .muteTrack{width:24px;color:#86e2ca;flex:none}
+#filmLanes .strip .trackName{width:66px;text-align:left;overflow:hidden;flex:none}
+#filmLanes .strip .rail{flex:1;position:relative;height:100%;background:repeating-linear-gradient(90deg,#ffffff10 0 1px,transparent 1px 10%);cursor:crosshair}
+#filmLanes .rail:after{content:'';position:absolute;left:var(--playhead);inset-block:0;width:2px;background:#ff8887;pointer-events:none;z-index:4}
+#filmLanes .rail button{position:absolute;top:3px;height:21px;text-align:left;overflow:hidden;text-overflow:ellipsis;background:#473e6b;box-shadow:inset 3px 0 #bba2ff;font-size:10px;cursor:grab}
+#filmLanes .strip:nth-child(3n) .rail button{background:#254947;box-shadow:inset 3px 0 #72d6bc}
+#filmLanes .strip:nth-child(3n+1) .rail button{background:#493541;box-shadow:inset 3px 0 #f797ae}
+#filmLanes .rail button.chosen{outline:2px solid white;z-index:3}
+#filmProgress{border:1px solid #494958;background:#20212b;color:white;border-radius:18px;padding:24px;width:360px}
+#filmProgress::backdrop{background:#050611b0}
+#filmProgress progress{width:100%;accent-color:#c9b5ff;margin-bottom:16px}
+#view.filmFrame{background:#040407}
+#view.filmFrame canvas{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:var(--filmWidth);height:var(--filmHeight)}
+#view.filmFrame .overlay,#view.filmFrame .viewbottom{z-index:2}

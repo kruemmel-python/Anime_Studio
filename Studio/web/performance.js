@@ -1,3 +1,7 @@
+import {breakdance} from './breakdance.js'
+import {ribbonDance} from './ribbon-dance.js'
+import {armDance} from './arm-dance.js'
+import {waistRig,danceCurve} from './waist.js'
 import * as T from 'three'
 import {phoenixDynamics} from './flow.js'
 import steps from './steps.js'
@@ -71,7 +75,7 @@ function accessories(scene,id,style){
  }
  const phoenix=id==='phoenix'
  const y=phoenix?1.39:id==='veyra'?1.214:1.174
- const waist=socket(scene.getObjectByName('pelvis'),[phoenix?.057:0,y,phoenix?.006:0])
+ const waist=socket(scene.getObjectByName(phoenix?'pelvis':id==='varek'?'LowerBack':'Waist'),[phoenix?.057:0,y,phoenix?.006:0])
  groups.push(waist)
  const width=phoenix?.129:id==='veyra'?.131:.146
  const depth=phoenix?.134:id==='veyra'?.108:.126
@@ -177,6 +181,7 @@ function performance(scene,source,id,style,sing){
  for(const [idx,track] of tracks.entries()){
   if(!track.name.endsWith('.quaternion'))continue
   const name=track.name.split('.')[0],bone=scene.getObjectByName(name)
+  if(!sing&&name!=='head'&&name!=='spine')continue
   const finger=alien&&/^(thumb|index|middle|ring|little)0([123])([LR])$/.exec(name)
   if(!bone||!finger&&!['head','spine','upper_armL','upper_armR','forearmL','forearmR'].includes(name))continue
   const side=name.endsWith('L')?1:-1
@@ -205,9 +210,12 @@ function performance(scene,source,id,style,sing){
     y=(heavy?.05:rock?.14:.24)*sway*strength
     z=(heavy?.05:rock?.1:.18)*swing*strength
    }else if(name==='spine'){
+    // Veyra's original groove already has a counterturn in the ribcage.
+    const blend=id==='veyra'&&!sing?.62:1
     x=(heavy?.19+.125*pulse:rock?.075+.083*Math.sin(beat-.4):.045*swing)*strength
     y=(heavy?.13:rock?.22:.29)*swing*strength
     z=(heavy?.065:rock?.13:.18)*sway*strength
+    x*=blend;y*=blend;z*=blend
    }else if(name.startsWith('upper_arm')){
     const reach=alien?.16:0
     x=(heavy?-.38-.23*pulse:rock?-.25-.34*swing:-.19-.26*Math.cos(2*t))*strength
@@ -231,7 +239,7 @@ function performance(scene,source,id,style,sing){
   }
   tracks[idx]=new T.QuaternionKeyframeTrack(track.name,times,out)
  }
- if(alien)for(const side of ['L','R']){
+ if(alien&&sing)for(const side of ['L','R']){
   // Carry the midpoint ring through half the new forearm rotation.
   const arm=tracks.find(t=>t.name==='forearm'+side+'.quaternion')
   const elbow=tracks.findIndex(t=>t.name==='elbow'+side+'.quaternion')
@@ -251,14 +259,24 @@ export function prepareStage(scene,actions,mixer,id){
  const alien=id==='varek'
  const mic=alien?headset(scene):scene.getObjectByName('StageMic')
  mic.visible=false
+ const flow=id==='phoenix'?phoenixDynamics(scene):waistRig(scene,id)
  const wear=wardrobe(scene,id)
  for(const style of ['Rock','Metal','Pop']){
   for(const mode of ['Sing','Groove']){
    const base=actions[alien?'Idle':mode].getClip()
-   actions[style+mode]=mixer.clipAction(performance(scene,base,id,style,mode==='Sing'))
+   const clip=performance(scene,base,id,style,mode==='Sing')
+   const body=mode==='Groove'&&id!=='phoenix'?danceCurve(scene,clip):clip
+   actions[style+mode]=mixer.clipAction(mode==='Groove'?armDance(scene,body,id,style):body)
   }
  }
- return {id,mic,wear,flow:id==='phoenix'?phoenixDynamics(scene):null}
+ if(!alien)for(const mode of ['Groove','Waltz']){
+  const clip=actions[mode].getClip()
+  const body=id==='veyra'?danceCurve(scene,clip):clip
+  actions[mode]=mixer.clipAction(armDance(scene,body,id,mode==='Groove'?'Original':'Waltz'))
+ }
+ actions.Breakdance=mixer.clipAction(breakdance(scene,id))
+ actions.Ribbon=mixer.clipAction(ribbonDance(scene,id))
+ return {id,mic,wear,flow}
 }
 export function stageControls(onChange){
  const outfit=document.getElementById('outfit'),music=document.getElementById('genre')
@@ -276,8 +294,8 @@ export function stageControls(onChange){
   genre:()=>music.value,
   bind(selected){
    host=selected
-   const styles=host.id==='varek'?['Rock','Metal','Pop']:['Original','Rock','Metal','Pop']
-   outfit.replaceChildren(...['Original',...looks[host.id]].map((title,i)=>new Option(title,i-1)))
+   const styles=host.id==='varek'||!looks[host.id]?['Rock','Metal','Pop']:['Original','Rock','Metal','Pop']
+   outfit.replaceChildren(...['Original',...(looks[host.id]||[])].map((title,i)=>new Option(title,i-1)))
    music.replaceChildren(...styles.map(label=>new Option(label,label)))
    let saved
    try{saved=JSON.parse(localStorage.getItem('stage-v1-'+host.id))}catch{}

@@ -1,7 +1,21 @@
 import {setChin,setupBody,bodyCamera,bodyFrame,bodyPose,resetBody} from './body-camera.js'
-import {eyePoints,addAperture,lidValue} from './eyelids.js'
+import {eyePoints,addAperture,lidValue,measureRegions,mergeRegions} from './eyelids.js'
 import {delayed} from './synchrony.mjs'
-const mouths=[]
+const mouths=[],channels=[]
+const filteredRegions=Object.create(null)
+export function faceChannels(delay){
+ if(!tracking||!current)return null
+ const {c,rest}=current
+ const mirror=$('mirror').checked
+ const data={}
+ for(const [key,value] of Object.entries(c)){
+  if(key.startsWith("mesh"))continue
+  const name=mirror?key.replace(/Left$|Right$/,s=>s==='Left'?'Right':'Left'):key
+  data[name]=clamp(value-Math.min(.25,rest[key]||0)*.85-.018)
+ }
+ data.jawOpen=clamp(data.jawOpen*profile.jaw)
+ return delayed(channels,performance.now(),delay,data)
+}
 let version=-1
 import {profile,profileVersion,calibrating,setupCalibration,sampleFit,gaze} from './calibration.js'
 import {makeBlink} from './blink.mjs'
@@ -198,6 +212,7 @@ function accept(now,matrix,scores,eyes,aspect,chin){
  const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(new T.Matrix4().fromArray(matrix))).normalize()
  const c=Object.fromEntries(scores.map(x=>[x.categoryName,x.score]))
  addAperture(c,eyes,aspect)
+ measureRegions(c,eyes,aspect)
  if(!neutral){
   collect.push({q,c,x:matrix[12]})
   if(collect.length<12)return
@@ -207,6 +222,7 @@ function accept(now,matrix,scores,eyes,aspect,chin){
   for(let key in c)rest[key]=collect.reduce((s,x)=>s+x.c[key],0)/collect.length
   neutral={q:ref.invert(),rest,x:collect.reduce((sum,r)=>sum+r.x,0)/collect.length};collect=[]
  }
+ mergeRegions(c,neutral.rest)
  if(fake&&scenario!==4){
   // The static test fixture verifies detection only. Drive the rig with synthetic control values.
   if(disabled)return
@@ -223,7 +239,8 @@ export function restoreHead(){if(head)head.quaternion.copy(base)}
 export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
  if(!head)return
  if(version!==profileVersion||!tracking){
-  mouths.length=0
+  mouths.length=0;channels.length=0
+  for(const n in filteredRegions)delete filteredRegions[n]
   if(version!==profileVersion){blinkPair=makeBlink();smiling=0;lastLaugh=-5000;version=profileVersion}
  }
  base.copy(head.quaternion)
@@ -235,6 +252,16 @@ export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
  }
  amount+=((tracking?1:0)-amount)*(1-Math.exp(-dt*12))
  sampleFit(now,tracking?current:null,signal)
+ const raw=faceChannels(signal.faceDelay)
+ signal.channels=raw
+ if(raw&&mode!=='SpeechDemo'&&(mode!=='Laugh'||liveLaugh)){
+  const allowMouth=!signal.vocalOnly&&$('lips').checked
+  for(const [name,value] of Object.entries(raw)){
+   const target=!allowMouth&&/^(jaw|mouth|tongue)/.test(name)?0:clamp(value*signal.power)*amount
+   filteredRegions[name]=(filteredRegions[name]||0)+(target-(filteredRegions[name]||0))*(1-Math.exp(-dt*33))
+  }
+  signal.regions=filteredRegions
+ }
  const mirror=$('mirror').checked
  const gain=+$('camGain').value/100
  if(tracking&&current){
@@ -264,9 +291,9 @@ export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
    const squint=left!==right?0:clamp((tightening('Left')+tightening('Right'))*.275)
    for(const [suffix,b] of [['L',mirror?right:left],['R',mirror?left:right]]){
     set('blink.'+suffix,b)
-    set('squint.'+suffix,squint*(1-b))
+    set('squint.'+suffix,clamp((squint-.32*val('eyeWide'+((suffix==='L')!==mirror?'Left':'Right')))*(1-b),-.32,1))
    }
-   set('browRaise',clamp((val('browInnerUp')+.55*pair('browOuterUp'))*express))
+   set('browRaise',clamp((val('browInnerUp')+.72*pair('browOuterUp')-.62*pair('browDown'))*express,-.62,1))
    set('cheekLift',clamp((pair('cheekSquint')+.44*smile)*express))
    const [x,y]=gaze(c),[x0,y0]=gaze(rest)
    set('gazeUD',clamp((y-y0)*profile.eyeY,-1,1))
@@ -279,13 +306,16 @@ export function driveFace(now,dt,lookup,weights,mode,signal,liveLaugh=false){
     const lip={jawOpen:jaw*(1-o)*(1-spread*.38),O:jaw*o,U:o*(1-jaw)*.76,I:jaw*spread*.35,MBP:press*(1-jaw)}
     // Blend in camera articulation without erasing any of the audio visemes.
     const voice=signal.active?clamp(signal.level*6)*(liveLaugh?.32:1):0
+    const contact=clamp(press*(1-jaw))
+    const seal=weights[lookup.MBP]
     for(const n of 'jawOpen AA E I O U MBP FV L SZ TD KG'.split(' ')){
      const observed=clamp((lip[n]||0)*express)
      const spoken=weights[lookup[n]]
-     const mix=n==='jawOpen'?Math.max(spoken,observed*.58):spoken+observed*.18
+     const mix=n==='MBP'?Math.max(spoken,observed):
+      (spoken*.76+observed*.32)*(1-contact)*(1-.8*seal)
      set(n,clamp(observed*(1-voice)+mix*voice))
     }
-    set('smile',clamp(smile*express))
+    set('smile',clamp((smile+.24*pair('mouthDimple')-.72*pair('mouthFrown'))*express,-.7,1))
    }
    if(mode!=='Laugh')weights[lookup.nasalFlare]=clamp(weights[lookup.nasalFlare]+.35*pair('noseSneer')+.2*open)
    if(!signal.vocalOnly&&!calibrating()&&smile>.59&&open>.36&&(!signal.active||signal.level<.08)&&$('laugh').checked){

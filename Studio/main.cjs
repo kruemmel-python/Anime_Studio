@@ -27,10 +27,21 @@ else app.whenReady().then(()=>{
  app.on('second-instance',()=>{win?.restore();win?.focus()})
  session.defaultSession.setPermissionRequestHandler((wc,p,cb,d)=>cb(wc===win.webContents&&p==='media'&&wc.getURL()===require('node:url').pathToFileURL(path.join(__dirname,'web','index.html')).href))
  win=new BrowserWindow({title:'KRYTH • Podcast-Studio',width:1440,height:940,minWidth:1060,minHeight:760,show:!test,backgroundColor:'#101116',autoHideMenuBar:true,webPreferences:{preload:path.join(__dirname,'bridge.cjs'),contextIsolation:true,sandbox:true,backgroundThrottling:false}})
- function adapt(){const [w,h]=win.getContentSize();win.webContents.setZoomFactor(Math.min(1,h/780,w/1100))}
+ function adapt(){
+  // Windows can report an empty client area while minimizing or restoring.
+  if(!win || win.isDestroyed() || win.isMinimized() || win.webContents.isDestroyed())return
+  const [w,h]=win.getContentSize()
+  const zoom=Math.min(1,h/780,w/1100)
+  if(Number.isFinite(w) && Number.isFinite(h) && zoom>0)win.webContents.setZoomFactor(zoom)
+ }
+ win.on('restore',adapt)
  win.on('resize',adapt);win.webContents.on('did-finish-load',adapt)
  win.webContents.setWindowOpenHandler(()=>({action:'deny'}));win.webContents.on('will-navigate',e=>e.preventDefault())
  require('./web/wav-cache.cjs')(ipcMain,app.getPath('userData'))
+ require('./character-save.cjs')({win,ipcMain,dialog})
+ require('./medallion-save.cjs')({win,ipcMain,dialog})
+ require('./film-save.cjs')({win,ipcMain,dialog})
+ require('./project-ipc.cjs')({win,ipcMain,dialog,profile:app.getPath('userData')})
  ipcMain.on('audio',(_,p)=>{
   if(!voice?.stdin.writable||voice.stdin.writableLength>(p.scan!==undefined?2097152:262144)){
    if(p.scan!==undefined)emit({scan:p.scan,failed:'Sprachdienst ausgelastet'})

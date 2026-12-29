@@ -1,0 +1,26 @@
+#ccOpen svg{color:#d2baff}
+@media(max-width:1490px){#ccOpen span,#medOpen span{display:none}header .subtitle,header .divider{display:none}}
+#creator{width:min(1120px,96vw);max-width:96vw;height:min(810px,94vh);max-height:94vh;padding:18px;background:#1a1921;color:#faf8ff;border:1px solid #494654;border-radius:20px;box-shadow:0 20px 70px #0009}
+#creator::backdrop{background:#05040acc}
+#creator h2{display:flex;align-items:center;justify-content:space-between;font-size:21px;margin:0 0 12px}
+#creator button{font-size:13px;min-height:34px;height:36px;padding:0 11px}
+#creator .ccLayout{display:grid;grid-template-columns:1fr minmax(355px,35%);height:calc(100% - 50px);gap:20px}
+.ccStage{position:relative;min-width:0;min-height:0;border-radius:14px;overflow:hidden;background:radial-gradient(ellipse at 48% 39%,#685875,#363245 50%,#171622 95%)}
+.ccStage canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
+.ccViews{position:absolute;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;bottom:10px;left:8px;right:8px;gap:4px;padding:5px;border-radius:12px;background:#14121dd9}
+#creator .ccViews input{width:72px;margin:0 8px;vertical-align:middle}
+.ccInspector{display:flex;flex-direction:column;gap:11px;overflow:auto;padding-right:6px}
+#creator label{font-size:13px;color:#ded9ed}
+#creator .ccInspector label{display:grid;align-items:center;grid-template-columns:120px 1fr;min-height:35px}
+#creator select,#ccName,#creator input[type=color]{height:35px;min-width:0;width:100%;border:1px solid #454250;border-radius:7px;background:#121119;color:white;padding:5px 9px}
+#creator input[type=range]{width:100%;accent-color:#c5a6fa}
+.ccFields{display:grid;gap:6px;min-height:110px;overflow:auto;padding-right:4px}
+.ccTabs,.ccFiles{display:flex;gap:4px}
+#creator .ccTabs button,.ccFiles button{flex:1;padding:0 6px}
+.ccFiles{margin-top:auto;padding-top:12px}
+#creator .chosen,#creator #ccUse{color:#201531;background:#cbb6ff}
+#creator #ccUse{min-height:43px}
+#creator .ccInspector label{margin:0;padding:0}
+#creator .ccInspector input[type=range]{margin:0}
+#ccNote{color:#8edfc8;font-size:12px;overflow-wrap:anywhere}
+@media(max-height:700px){#creator{padding:10px}#creator .ccInspector{gap:6px}}

@@ -7,11 +7,12 @@ function valid(entry,forced){
   Array.isArray(grid.offsets)&&grid.offsets.length>=2&&grid.offsets.every(Number.isFinite)))return false
  return entry&&typeof entry.music==='boolean'&&Number.isSafeInteger(entry.samples)&&entry.samples>0&&
   Array.isArray(entry.blocks)&&entry.blocks.length===Math.ceil(entry.samples/(224*1024))&&
-  entry.blocks.every(b=>b===null?!forced:Array.isArray(b)&&b.length===224&&
-   b.every(f=>Array.isArray(f)&&f.length===2&&Number.isFinite(f[0])&&f[0]>=0&&shapes.has(f[1])))
+  entry.blocks.every(b=>b===null?!forced&&!entry.music:Array.isArray(b)&&b.length===224&&
+   b.every(f=>Array.isArray(f)&&((f.length===2&&f[0]===0&&f[1]==='MBP')||
+    (f.length===12&&Number.isFinite(f[2])&&f[2]>=0&&f.slice(3).every(n=>Number.isInteger(n)&&n>=0&&n<=255)))&&Number.isFinite(f[0])&&f[0]>=0&&shapes.has(f[1])))
 }
 module.exports=function register(ipc,profile){
- const dir=path.join(profile,'wav-cache','v1')
+ const dir=path.join(profile,'wav-cache','v3')
  ipc.handle('wav-cache',async(_,key,value)=>{
   if(typeof key!=='string'||!/^(auto|vocals)-[0-9a-f]{64}$/.test(key))throw Error('Ungültiger Schlüssel')
   const target=path.join(dir,key+'.json'),forced=key.startsWith('vocals-')

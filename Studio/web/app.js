@@ -1,7 +1,21 @@
+import {saloonPlayer} from './saloon-player.js'
+import {choruses} from './stand.js'
+import {musicBeat} from './vocals.js'
+import {songName} from './village.js'
+import {onyx} from './onyx.js'
+import {createFilm} from './film.js'
+import {usingWav,file} from './sound.js'
+import {setupProjects} from './project.js'
+import {createSequence} from './sequence.js'
+import {motionBank} from './motion-bank.js'
+import {regionalFace} from './regions.js'
+import {testHead,actors} from './arkit.js'
 import {rigUpperBody} from './upper-body.js'
 import {prepareStage,stageControls} from './performance.js'
 import {setupRooms,roomShadows} from './rooms.js'
 import {selectProfile} from './calibration.js'
+import {initLibrary,design} from './creator/model.js'
+import {installCreator} from './creator/editor.js'
 import {cast,loadGuest} from './cast.js'
 import {bindNeck} from './neck.js'
 import {cameraBody,setHead,trackedPose,lateralOffset,cameraSetup,driveFace,restoreHead,cameraTest,scenarioTest} from './camera.js'
@@ -10,8 +24,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {frameReady,setupAudio,audioState,loadWav,isRecording} from './sound.js'
 const $=id=>document.getElementById(id)
 const buttons=[['Idle','Ruhe','wind','Esc'],['Laugh','Lachen','laugh','L'],['Emote','Warnen','hand','G'],['Investigate','Analysieren','scan-line','I'],['Turn','Drehen','rotate-cw','T'],['SpeechDemo','Sprechprobe','speech','P']]
-const stageModes=['Sing','Groove','Waltz']
-buttons.push(['Sing','Singen','mic-vocal','V'],['Groove','Groove','audio-lines','J'],['Waltz','Walzer','music-2','U'])
+const stageModes=['Sing','Groove','Waltz','Ribbon','Breakdance']
+buttons.push(['Sing','Singen','mic-vocal','V'],['Groove','Groove','audio-lines','J'],['Waltz','Walzer','music-2','U'],['Ribbon','Clip-Tanz','sparkles','O'],['Breakdance','Breakdance','footprints','H'])
 const names={Walk:'Gehen',Run:'Laufen',Jump:'Sprung'}
 for(const [id,title,icon,key] of buttons){
  names[id]=title
@@ -30,12 +44,13 @@ async function start(){
  renderer.setPixelRatio(1)
  renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05
  const canvas=renderer.domElement;stage.append(canvas)
- const world=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.02,60)
+ const world=new T.Scene(),camera=new T.PerspectiveCamera(33,1,.02,205)
  world.background=new T.Color(0x0b1626)
  const loader=new GLTFLoader()
  const [figure,room]=await Promise.all(['Varek','Archiv'].map(n=>loader.loadAsync('./'+n+'.glb')))
  const anchor=new T.Group();anchor.add(figure.scene);world.add(room.scene,anchor)
  const sets=setupRooms(world,loader,room.scene,renderer)
+ const western=saloonPlayer(loader)
 
  // The closed GLB eyelids leave a narrow strip of retina. Shade it as the lid seam.
  const lids={value:new T.Vector2()}
@@ -84,10 +99,10 @@ async function start(){
   const head=figure.scene.getObjectByName('head')
   const origin=head.position.clone()
   const neck=secondary?{head,reset(){head.position.copy(origin)},pose(){}}:bindNeck(figure.scene)
-  return {...stageRig,upper:rigUpperBody(figure.scene),model:figure.scene,faces,nal,mixer,morph,actions,neck,mic}
+  return {...stageRig,bank:motionBank(figure.scene,id),regions:regionalFace(faces,id==='phoenix'),upper:rigUpperBody(figure.scene),model:figure.scene,faces,nal,mixer,morph,actions,neck,mic}
  }
  const controls=stageControls(()=>{
-  if(!guest&&['Sing','Groove'].includes(mode))swap(mode,true)
+  if((!guest||guest.singer)&&['Sing','Groove'].includes(mode))swap(mode,true)
  })
  const mainHost=prepareHost(figure,false)
  const performers=new Map()
@@ -101,10 +116,37 @@ async function start(){
  const eyes=['L','R'].map(side=>({blink:lookup['blink.'+side],squint:lookup['squint.'+side],until:0}))
  const mix=(a,b,k)=>a+(b-a)*k
  let guest=null,side=0
+ let walkueren=false
+ const tools=$('concertTools')
+ let lastRanges,jumps=[]
+ function showJumps(ranges){
+  if(lastRanges===ranges)return
+  lastRanges=ranges
+  for(const b of jumps)b.remove()
+  jumps=ranges.map(([time],i)=>{
+  const button=document.createElement('button')
+  button.textContent='Refrain '+(i+1)+' · '+Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0')
+  button.title='Zwei Sekunden vor den Refrain springen'
+  button.onclick=()=>{
+   $('seek').value=time-2
+   $('seek').dispatchEvent(new Event('input'))
+   button.blur()
+  }
+  tools.insertBefore(button,$('leaveVillage'))
+  return button
+  })
+ }
+ $('leaveVillage').onclick=()=>sets.choose('bastion','auto','onyx',true).catch(console.error)
+ file.addEventListener('song',e=>{
+  walkueren=songName(e.detail?.name)
+  if(walkueren&&guest?.bank?.onyx)sets.choose('walkueren','auto','onyx',false).catch(console.error)
+ })
  const picker=$('character'),message=$('castStatus')
  for(const [index,[name]] of cast.entries())picker.add(new Option(name,String(index)))
  picker.add(new Option('Veyra','veyra'))
  picker.add(new Option('Phoenix','phoenix'))
+ picker.add(new Option('Seraph Onyx','onyx'))
+ for(const [id,actor] of Object.entries(actors))picker.add(new Option(actor.name,id))
  async function changeCharacter(value){
   if(picker.disabled)return
   picker.disabled=true;message.hidden=false
@@ -113,7 +155,8 @@ async function start(){
    const role=value==='veyra'?'Veyra':value==='phoenix'?'Phoenix':null
    const female=!!role
    if(female&&!performers.has(value))performers.set(value,prepareHost(await loader.loadAsync('./'+role+'.glb'),true,value))
-   const nextGuest=female||value===''?null:await loadGuest(loader,cast[Number(value)])
+   if(guest?.actorId===value){message.hidden=true;return}
+   const nextGuest=value==='onyx'?await onyx(loader):(design(value)||Object.hasOwn(actors,value))?await testHead(loader,value,design(value)):female||value===''?null:await loadGuest(loader,cast[Number(value)])
    const selected=female?performers.get(value):mainHost
    if(selected!==host){
     host.upper.clear();neck.reset();restoreHead();mixer.stopAllAction()
@@ -128,23 +171,38 @@ async function start(){
    document.body.classList.toggle('veyra',female)
    if(guest){world.remove(guest.scene);guest.dispose()}
    guest=nextGuest
-   if(!guest)controls.bind(host)
-   selectProfile(...(female?[value,role]:guest?[cast[Number(value)][1],guest.name]:[]))
+   document.body.classList.toggle("onyx",value==="onyx")
+   guest?.mount?.()
+   document.body.classList.toggle('arkit',!!guest?.arkit)
+   $('guestHelp').firstChild.textContent=guest?.arkit?'ARKit · 52 Gesichtsformen':'Nur Kopf und Gesicht · Körper bleibt in Ruhe'
+   document.body.classList.toggle('singer',!!guest?.singer)
+   document.body.classList.toggle('withGlasses',value==='thai'||value==='orange')
+   for(const key of ['showGlasses','stageHeadset']){
+    const control=$(key),slot='performer-'+value+'-'+key
+    control.checked=localStorage.getItem(slot)!=='off'
+    control.onchange=()=>localStorage.setItem(slot,control.checked?'on':'off')
+   }
+   if(guest?.singer)controls.bind({id:value,wear(){}})
+   else if(!guest)controls.bind(host)
+   selectProfile(...(guest?.actorId?[value,guest.name]:female?[value,role]:guest?[cast[Number(value)][1],guest.name]:[]))
    soft.fill(0)
    if(guest)world.add(guest.scene)
    anchor.visible=!guest
    document.body.classList.toggle('guest',!!guest)
-   $('guestHelp').hidden=!guest
-   reset();anchor.rotation.y=0;picker.value=value
-   ;[target,dist,side]=guest?guest.frame(cam):[1.668,1.88,0]
-   await sets.restore(female?value:guest?cast[Number(value)][1]:'varek')
+   $('guestHelp').hidden=!guest||value==='onyx'
+   reset();anchor.rotation.y=0;picker.value=value;timeline.changed()
+   if(value==='onyx')select(2)
+   ;[target,dist,side]=guest?guest.frame(cam,camera.aspect):[1.668,1.88,0]
+   await sets.restore(guest?.actorId?value:female?value:guest?cast[Number(value)][1]:'varek')
+   if(value==='onyx'&&walkueren&&usingWav())await sets.choose('walkueren','auto','onyx',false)
    message.hidden=true
   }catch(e){
    console.error('Figur',e.message)
    message.textContent='Figur konnte nicht geladen werden.'
-   picker.value=guest?String(cast.findIndex(c=>c[0]===guest.name)):([...performers].find(([,model])=>model===host)?.[0]??'')
+   picker.value=guest?.actorId?guest.actorId:guest?String(cast.findIndex(c=>c[0]===guest.name)):([...performers].find(([,model])=>model===host)?.[0]??'')
   }finally{picker.disabled=false;picker.blur()}
  }
+ initLibrary();installCreator(picker,changeCharacter)
  picker.onchange=()=>changeCharacter(picker.value)
  function select(i){
   cam=i;zoom=1;tilt=.03;yaw=i===2?.06:.08
@@ -154,6 +212,7 @@ async function start(){
  function swap(id,refresh=false){
   if(mode===id&&!refresh)return
   mode=id;started=clock
+  document.body.classList.toggle("clipDance",id==="Ribbon"||id==="Breakdance")
   if(mic)mic.visible=id==='Sing'
   const genre=controls.genre()
   const styled=genre!=='Original'&&['Sing','Groove'].includes(id)
@@ -169,12 +228,13 @@ async function start(){
  }
  let liveLaugh=false
  function automatic(id){
-  if(!stageModes.includes(mode)&&mode!=='SpeechDemo'&&mode!=='Laugh')perform(id,true)
+  if(!timeline.active()&&!stageModes.includes(mode)&&mode!=='SpeechDemo'&&mode!=='Laugh')perform(id,true)
  }
  function perform(id,automaticAction=false){
   if(stageModes.includes(id)){
-   if(guest||(host===mainHost&&id==='Waltz'))return
+   if(guest&&!((id==='Sing'||id==='Groove'||id==='Breakdance')&&guest.singer)||(host===mainHost&&id==='Waltz'))return
    if(mode===id)return perform('Idle')
+   if(id==='Ribbon'||id==='Breakdance')select(2)
    liveLaugh=false;down.clear();next=id;remaining=Infinity;swap(id);return
   }
   liveLaugh=id==='Laugh'&&automaticAction
@@ -184,19 +244,26 @@ async function start(){
   next=id;remaining=id==='SpeechDemo'?morph.SpeechDemo.parameterPositions.at(-1):actions[id].getClip().duration;swap(id)
  }
  function reset(){
-  perform('Idle');anchor.position.set(0,0,0);heading=0;select(1)
+  guest?.reset?.();perform('Idle');anchor.position.set(0,0,0);heading=0;select(1)
  }
  $('reset').onclick=reset
  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>perform(b.dataset.act))
- const commands={KeyV:'Sing',KeyJ:'Groove',KeyU:'Waltz',KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
+ const commands={KeyH:'Breakdance',KeyO:'Ribbon',KeyV:'Sing',KeyJ:'Groove',KeyU:'Waltz',KeyL:'Laugh',KeyG:'Emote',KeyI:'Investigate',KeyT:'Turn',Space:'Jump',KeyP:'SpeechDemo'}
  window.onkeydown=e=>{
-  if($('guide').open||$('fit').open||$('studioLibrary').open)return
+  if(document.querySelector('dialog[open]')||e.target.closest?.('#filmControls,#filmLanes'))return
+  if(e.code==='Escape'&&timeline.open()){timeline.close();return}
+  if(e.target.closest('#blendPanel')||$('guide').open||$('fit').open||$('studioLibrary').open)return
+  if(e.target.closest?.('#score,#clipPanel')||timeline.open()&&/^(Key[WASDQEGVJHPTILOU]|Space)$/.test(e.code))return
   let c=e.code
   if(e.ctrlKey&&e.shiftKey&&c==='KeyR'){e.preventDefault();if(!e.repeat)$('record').click();return}
   if(e.ctrlKey||e.altKey||e.metaKey||e.target.tagName==='SELECT')return
+  if(guest?.bank?.onyx&&e.target.closest?.('#onyxActions')&&e.target.tagName==='INPUT')return
   if(c==='Space')e.preventDefault()
   down.add(c);if(e.repeat)return
-  if(commands[c])perform(commands[c])
+  if(guest?.bank?.onyx&&!timeline.open()){
+   guest.key((c==='KeyY'||c==='KeyZ')&&/^[yz]$/i.test(e.key)?'Key'+e.key.toUpperCase():c)
+   if(c==='KeyP')perform('SpeechDemo')
+  }else if(commands[c])perform(commands[c])
   if(c==='Escape'){stage.classList.remove('big');perform('Idle')}
   if(/^Digit[123]$/.test(c))select(+c[5]-1)
   if(c==="KeyC")document.getElementById("camToggle").click()
@@ -214,10 +281,40 @@ async function start(){
  canvas.onpointerdown=e=>canvas.setPointerCapture(e.pointerId)
  canvas.onpointermove=e=>{if(canvas.hasPointerCapture(e.pointerId)){yaw-=e.movementX*.006;tilt=T.MathUtils.clamp(tilt+e.movementY*.004,-.38,.55)}}
  canvas.onwheel=e=>zoom=T.MathUtils.clamp(zoom*Math.exp(e.deltaY*.001),.64,1.7)
+ let solo,loadingSolo
+ async function prepareSolo(){
+  if(solo)return
+  try{
+   loadingSolo??=import('./allein.js').then(m=>m.createAllein(loader))
+   solo=await loadingSolo
+  }finally{loadingSolo=null}
+ }
+ const timeline=createSequence(()=>guest?guest.bank:host.bank,()=>{reset();if(mic)mic.visible=false;select(2)},prepareSolo,async(switchActor=false)=>{
+  if(switchActor)await changeCharacter('onyx')
+  if(!guest?.bank?.onyx)throw Error('Seraph Onyx konnte nicht geladen werden.')
+  if(!sets.active.stand)await sets.choose('walkueren','auto','onyx',false)
+ })
+ const singerPan=new T.Vector3(),panGoal=new T.Vector3()
  const press=k=>Number(!guest&&down.has(k))
- function animate(now){
-  const dt=Math.min(.18,(now-last)/1000);last=now;clock+=dt
-  const signal=audioState(now,dt)
+ let film
+ function animate(now,offline=null){
+  timeline.restore()
+  const dt=offline?.dt??Math.min(.18,(now-last)/1000)
+  if(!offline)last=now
+  clock+=dt
+  const signal=audioState(now,dt,offline?.time,offline?.spoken)
+  const cue=timeline.tick(now)
+  const t=offline?.time??(timeline.open()?timeline.current():usingWav()?file.currentTime:clock)
+  const motion=film.begin(signal,t,dt,cue?.solo!=null)
+  signal.creatorWind=motion.controls.Wind;signal.creatorTime=t
+  document.body.classList.toggle('allein',cue?.solo!=null)
+  if(cue?.solo!=null){
+   const label=$('soloTitle'),title=cue.title||'Am Ende Allein'
+   if(label.textContent!==title)label.textContent=title
+  }
+  const sequence=cue?.solo!=null||!(guest||host).bank?null:cue
+  signal.sequence=sequence
+  signal.genre=controls.genre();signal.showMic=$('stageHeadset').checked;signal.glasses=$('showGlasses').checked
   let x=press('KeyD')-press('KeyA'),z=press('KeyW')-press('KeyS'),moving=x||z,fast=down.has('ShiftLeft')||down.has('ShiftRight')
   heading+=(press('KeyQ')-press('KeyE'))*dt*2.35
   if(remaining>0){
@@ -253,6 +350,7 @@ async function start(){
     }else old.timeScale=length*({Rock:122,Metal:152,Pop:112}[genre])/240
    }
    mixer.update(dt)
+   if(sequence)host.bank.apply(sequence)
   }
   const b=1-Math.exp(-dt*32)
   weights.fill(0)
@@ -265,8 +363,8 @@ async function start(){
    weights[lookup.nasalFlare]=Math.min(1,.055+.41*Math.sin(clock*Math.PI/3)**2+talk*.3*p)
    weights[lookup.browRaise]=talk*.34*p
    weights[lookup.cheekLift]=talk*.2*p
-   weights[lookup[signal.shape]]=Math.min(.95,talk*p*.82)
-   weights[lookup.jawOpen]=signal.shape==='MBP'?0:Math.min(.45,talk*p*.42)
+   for(const [name,value] of Object.entries(signal.visemes))
+    weights[lookup[name]]=Math.min(1,value*(name==='MBP'?1:p))
    weights[lookup.gazeLR]=.33*Math.sin(clock*1.6)
   }
   if(liveLaugh){
@@ -300,22 +398,70 @@ async function start(){
    const i=lookup[name]
    weights[i]*=visible;soft[i]*=visible
   }
-  for(let i=0;i<weights.length;i++)soft[i]=mix(soft[i],weights[i],b)
-  if(guest)guest.pose(guestRotation.copy(trackedPose()).multiply(musicRotation),lateralOffset(),soft,lookup,mode)
-  else for(const f of faces)for(let i=0;i<soft.length;i++)f.morphTargetInfluences[i]=soft[i]
+  // The three host rigs share the contiguous jawOpen..KG target bank.
+  const contact=weights[lookup.MBP]>.42||weights[lookup.SZ]+weights[lookup.FV]>.38
+  const lips=1-Math.exp(-dt*(contact?88:36))
+  for(let i=0;i<weights.length;i++)soft[i]=mix(soft[i],weights[i],i>=lookup.jawOpen&&i<=lookup.KG?lips:b)
+  tools.hidden=!(sets.active.stand&&guest?.bank?.onyx)
+  if(sets.active.stand){
+   const plan=timeline.concertAt(t)
+   sets.active.stand.visible=!!guest?.bank?.onyx&&(!timeline.active()||!!plan)
+   tools.hidden=!sets.active.stand.visible
+   if(sets.active.stand.visible){
+    const song=!!plan||walkueren&&usingWav()
+    showJumps(plan?.ranges??choruses)
+    if(song)signal.beat=musicBeat(t)
+    signal.concert={time:t,song,plan}
+    for(const jump of jumps){
+     jump.hidden=!song
+     jump.disabled=!usingWav()||$('play').disabled
+    }
+    const note=song?'Sprungmarken starten zwei Sekunden vor dem Refrain.':'Für die Flügelregie „Walküren schlafen nur.wav“ laden.'
+    if($('concertHint').textContent!==note)$('concertHint').textContent=note
+   }
+  }
+  const westernPlaying=western.frame(sets.active,guest,cue,t,dt,signal)
+  if(guest&&!westernPlaying)guest.pose(guestRotation.copy(trackedPose()).multiply(musicRotation),lateralOffset(),soft,lookup,mode,signal,dt,down,timeline.open(),sets.active.name==='Onyx · Sternenbastion')
+  else if(!guest){
+   host.regions(signal.regions)
+   for(const f of faces)for(let i=0;i<soft.length;i++)f.morphTargetInfluences[i]=soft[i]
+  }
   for(const m of nal){m.emissive.setHex(mode==='Run'?0xf4c933:mode==='Jump'?0x9b58e6:mode==='Emote'?0x195dff:0x3989b8);m.emissiveIntensity=1.7+.42*Math.sin(clock*2)}
-  const w=stage.clientWidth,h=stage.clientHeight
-  if(!isRecording()&&(canvas.clientWidth!==rw||canvas.clientHeight!==rh)){renderer.setSize(w-w%2,h-h%2,false);rw=w;rh=h;camera.aspect=w/h;camera.updateProjectionMatrix()}
+  const focus=sequence&&(guest||host).bank.grip(sequence)
+  const [w,h]=offline?[offline.w,offline.h]:film.size(stage.clientWidth,stage.clientHeight)
+  if(!isRecording()&&(canvas.width!==w-w%2||canvas.height!==h-h%2)){renderer.setSize(w-w%2,h-h%2,false);rw=w;rh=h;camera.aspect=w/h;camera.updateProjectionMatrix()}
   const smooth=1-Math.exp(-dt*7)
-  const [height,distance,horizontal]=guest?guest.frame(cam):[[1.906,1.668,1.065][cam]+anchor.position.y*.86,[.94,1.88,4.14][cam],0]
-  dist=mix(dist,distance*zoom,smooth)
+  const saloonWide=cam===2&&!!sets.active.userData.saloonSource
+  const fovGoal=saloonWide?49:33
+  if(camera.fov!==fovGoal){
+   camera.fov=Math.abs(camera.fov-fovGoal)<.01?fovGoal:mix(camera.fov,fovGoal,smooth)
+   camera.updateProjectionMatrix()
+  }
+  const [height,distance,horizontal]=guest?guest.frame(cam,camera.aspect):[[1.906,1.668,['Ribbon','Breakdance'].includes(mode)?1.16:1.065][cam]+anchor.position.y*.86,[.94,1.88,['Ribbon','Breakdance'].includes(mode)?4.68:4.14][cam],0]
+  dist=mix(dist,distance*zoom*(cam===2&&sequence?.performance?1.13:1),smooth)
   side=mix(side,horizontal,smooth)
-  target=mix(target,height,smooth)
-  const pos=anchor.position
-  camera.position.set(pos.x+side+Math.sin(yaw)*dist,target+tilt*dist,pos.z+Math.cos(yaw)*dist)
-  camera.lookAt(pos.x+side,target,pos.z)
-  sets.active.updateCandles?.(now*.001)
-  renderer.render(world,camera);frameReady()
+  target=mix(target,height+(saloonWide?.23:0),smooth)
+  const pos=guest?.bank?.onyx?guest.scene.position:anchor.position
+  // The singing take travels well past the normal half-shot boundaries.
+  panGoal.set(0,0,0)
+  if(focus){
+   panGoal.x=focus.x-pos.x-side
+   panGoal.z=focus.z-pos.z-.1
+   panGoal.y=cam===2?0:focus.y-height+(cam===0?.025:-.18)
+  }
+  singerPan.lerp(panGoal,1-Math.exp(-dt*10))
+  camera.position.set(pos.x+side+Math.sin(yaw)*dist,target+(guest?.bank?.onyx?pos.y:0)+tilt*dist,pos.z+Math.cos(yaw)*dist).add(singerPan)
+  camera.lookAt(pos.x+side+singerPan.x,target+(guest?.bank?.onyx?pos.y:0)+singerPan.y,pos.z+singerPan.z)
+  western.camera(camera,t)
+  sets.active.follow?.(pos)
+  sets.active.updateCandles?.(t)
+  if(cue?.solo!=null&&solo){
+   const routed=film.ensemble.scaleVocal(cue.voice??offline?.spoken??signal.sample)
+   const voice=routed&&{...routed,energy:$('lips').checked?routed.energy*(motion.tracks.voice?.power??1):0}
+   solo(renderer,cue.solo,voice,canvas.width/canvas.height,null,cue.ballad,motion,
+    (scene,cam,actor)=>film.render(scene,cam,actor,mode))
+  }else film.render(world,camera,guest?.scene||host.model,mode)
+  frameReady()
   if(test&&signal.level>.12){
    peak=Math.max(peak,soft[lookup.jawOpen])
    if(soft[lookup[signal.shape]]>.05)seen.add(signal.shape)
@@ -327,7 +473,12 @@ async function start(){
  const musicAngles=new T.Euler(0,0,0,'YXZ'),musicRotation=new T.Quaternion(),guestRotation=new T.Quaternion()
 
  cameraSetup(neck.head,automatic,test)
- setupAudio(canvas,automatic);selectProfile();await sets.restore('varek');swap('Idle');$('loading').remove()
+ setupAudio(canvas,automatic);selectProfile();await sets.restore('varek');swap('Idle')
+ film=createFilm({timeline,renderer,world,anchor,camera,loader,sets,
+  animate:(time,w,h,dt,spoken)=>animate(time*1000,{time,w,h,dt,spoken})})
+ if(studio.project)setupProjects({timeline,sets,changeCharacter,ensemble:film.ensemble,
+  snapshot:film.snapshot,restore:film.restore,rooms:film.rooms,camera:()=>({cam,zoom,tilt,yaw}),setCamera:c=>{select(c.cam);zoom=c.zoom;tilt=c.tilt;yaw=c.yaw}})
+ $('loading').remove()
  function renderProbe(i){
   renderer.render(world,camera)
   window.inspect?.picture(i,canvas.toDataURL('image/png'))
@@ -337,7 +488,7 @@ async function start(){
   if(test||document.hidden)setTimeout(loop,1000/60)
   else requestAnimationFrame(loop)
   const now=performance.now()
-  if(now-last>=7)animate(now)
+  if(!film.exporting&&now-last>=7)animate(now)
  }
  loop()
  if(test&&(await studio.status()).castTest){

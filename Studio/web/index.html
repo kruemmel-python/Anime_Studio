@@ -1,6 +1,31 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><title>KRYTH · Podcast-Studio</title>
 <meta http-equiv="Content-Security-Policy" content="default-src 'self' blob: data:; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval';style-src 'self' 'unsafe-inline';connect-src 'self' blob: data:">
-<link rel="stylesheet" href="style.css"><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script><script src="../node_modules/lucide/dist/umd/lucide.min.js"></script></head>
+<link rel="stylesheet" href="style.css"><link rel="stylesheet" href="creator/editor.css"><link rel="stylesheet" href="blend.css"><link rel="stylesheet" href="sequence.css"><link rel="stylesheet" href="film.css"><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script><script src="../node_modules/lucide/dist/umd/lucide.min.js"></script><style>
+#concertTools:not([hidden]){display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#concertTools button{font-size:13px;height:36px;flex:auto}
+#concertTools small{width:100%;font-size:12px;color:#c9c4da}
+#onyxActions,body.onyx #tiles{display:none}
+body.onyx #onyxActions[hidden]{display:none}
+body.onyx #onyxActions{display:grid;gap:8px}
+#onyxActions>div{display:flex;align-items:center;gap:8px}
+#onyxActions button,#onyxActions select{height:36px;font-size:13px;flex:auto;min-width:0}
+ #onyxSelect{width:55%}#onyxActions label,#onyxActions small{font-size:12px;color:#c9c4da}
+#onyxActions button:hover{background:#49435f}
+#templateRow select{min-width:0;flex:1}
+#concertEdit:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+#concertEdit select{grid-column:span 2}
+#concertEdit label{min-width:0;color:#c9c4da;font-size:12px}
+#concertEdit input,#concertEdit select{display:block;width:100%;min-width:0;background:#171721;color:white;border:1px solid #444154;border-radius:7px;padding:6px;margin-top:3px}
+#score #lane button[data-part="onyx-chorus"]{background:#71304d;border-color:#ef9cbe}
+#score #lane button[data-part="onyx-outro"]{background:#2d555b;border-color:#80dfce}
+#onyxActions #onyxPlay{white-space:nowrap;background:#c9b5ff;color:#181525}
+#onyxActions label{display:flex;align-items:center;gap:4px;white-space:nowrap}#onyxActions input{appearance:auto;width:auto;height:auto}
+#onyxActions input:before,#onyxActions input:after{display:none}
+body.onyx #action{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:65%}
+#library button[hidden]{display:none}
+#library button span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#onyxSearch{width:100%;height:30px;background:#15151f;border:1px solid #49445f;color:white;border-radius:6px;padding:4px 8px}
+</style><link rel="stylesheet" href="medallion.css"></head>
 <body><header><div class="brand"><svg width="35" height="36" viewBox="0 0 36 36" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"><path d="M3 16v5m6-11v17m6-22v25m6-18v12m6-16v19m6-12v5"/></svg>KRYTH</div><span class="divider"></span><span class="subtitle">Podcast-Studio</span><div class="grow"></div><span id="status"><i class="dot"></i><span>Verbinde …</span></span><div id="camera"><button id="camToggle" aria-pressed="false" title="Webcam ein oder aus (C)"><i data-lucide="video"></i><span id="camLabel">Webcam aus</span></button><button id="settings" title="Kameraeinstellungen"><i data-lucide="chevron-down"></i></button>
 <section id="camOptions" hidden><h2>Gesicht und Körper<span class="grow"></span><button id="hideCam">×</button></h2>
 <div id="persona" role="status" style="color:#83e5cd;font-size:13px;margin:6px 0 10px"></div>
@@ -22,16 +47,21 @@
 <div class="line">Tonkorrektur · Aufnahme<output id="syncLabel">0 ms</output></div>
 <input id="syncOffset" aria-label="Tonkorrektur in Millisekunden" type="range" min="-250" max="250" step="5" value="0">
 <div style="display:flex;justify-content:space-between;font-size:12px;color:#c3bdce"><span>Ton früher</span><span>Ton später</span></div>
-<p id="camInfo">Neutral in die Kamera schauen. Nur die Figur erscheint in der Aufnahme.</p></section></div><button id="help" title="Tastaturbelegung"><i data-lucide="keyboard"></i></button><button id="record" disabled><b></b><span>Aufnahme starten</span></button></header>
+<p id="camInfo">Neutral in die Kamera schauen. Nur die Figur erscheint in der Aufnahme.</p></section></div><button id="ccOpen" title="Charakterstudio" aria-label="Charakterstudio"><i data-lucide="user-round-pen"></i><span>Creator</span></button><button id="medOpen" title="Medaillon aus Bild erstellen"><i data-lucide="medal"></i><span>Medaillon</span></button><button id="help" title="Tastaturbelegung"><i data-lucide="keyboard"></i></button><div id="projectSlot"></div><button id="record" disabled><b></b><span>Aufnahme starten</span></button></header>
 <main><section class="left"><div id="view"><div id="castStatus" hidden role="status"></div><div id="loading">Lumin-Khar wird geladen …</div>
-<div class="overlay"><span class="tag"><i class="dot"></i><span id="tagtext">Vorschau</span></span><span id="time">00:00:00</span><div class="grow"></div><button id="rooms" aria-haspopup="dialog" title="Studio wechseln (B)"><i data-lucide="panels-top-left"></i>Studio wechseln</button><button id="full"  title="Bühne maximieren"><i data-lucide="maximize"></i></button></div>
-<div class="viewbottom"><div class="name"><select id="character" title="Figur wechseln" aria-label="Figur wechseln"><option value="">Varek</option></select><small><i data-lucide="map-pin"></i> <span id="roomName">Archiv von Lumin-Khar</span><span id="roomDetails">Originalstudio</span></small></div><div class="cams"><button data-cam="0" title="Nahaufnahme (1)"><i data-lucide="scan-face"></i>Nah</button><button class="on" data-cam="1" title="Halbnah (2)"><i data-lucide="user-round"></i>Halbnah</button><button data-cam="2" title="Totale (3)"><i data-lucide="person-standing"></i>Totale</button></div><button id="reset" title="Position und Kamera zurücksetzen (R)"><i data-lucide="rotate-ccw"></i></button></div></div>
-<section class="panel acts"><h2><i data-lucide="drama"></i>Aktionen<span class="grow"></span><label class="wardrobe">Kostüm<select id="outfit" aria-label="Kostüm"></select></label><label class="wardrobe">Musikstil<select id="genre" aria-label="Musikstil"></select></label><span id="action">Ruhe</span></h2><div id="tiles"></div>
-<div id="guestHelp" hidden>Nur Kopf und Gesicht · Körper bleibt in Ruhe</div><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Bewegen <em></em><kbd>⇧</kbd> Laufen <em></em><kbd>Q</kbd><kbd>E</kbd> Drehen <em></em><kbd>Leertaste</kbd> Springen</div></section></section>
+<div class="overlay"><span class="tag"><i class="dot"></i><span id="tagtext">Vorschau</span></span><span id="time">00:00:00</span><div class="grow"></div><button id="compose" title="Animationsstudio"><i data-lucide="clapperboard"></i>Animationsstudio</button><button id="rooms" aria-haspopup="dialog" title="Studio wechseln (B)"><i data-lucide="panels-top-left"></i>Studio wechseln</button><button id="full"  title="Bühne maximieren"><i data-lucide="maximize"></i></button></div>
+<div class="viewbottom"><div class="soloLabel"><span id="soloTitle">Am Ende Allein</span><small>Thailand Girl · Nachtbühne</small></div><div class="name"><select id="character" title="Figur wechseln" aria-label="Figur wechseln"><option value="">Varek</option></select><small><i data-lucide="map-pin"></i> <span id="roomName">Archiv von Lumin-Khar</span><span id="roomDetails">Originalstudio</span></small></div><div class="cams"><button data-cam="0" title="Nahaufnahme (1)"><i data-lucide="scan-face"></i>Nah</button><button class="on" data-cam="1" title="Halbnah (2)"><i data-lucide="user-round"></i>Halbnah</button><button data-cam="2" title="Totale (3)"><i data-lucide="person-standing"></i>Totale</button></div><button id="reset" title="Position und Kamera zurücksetzen (R)"><i data-lucide="rotate-ccw"></i></button></div></div>
+<section class="panel acts"><h2><i data-lucide="drama"></i>Aktionen<span class="grow"></span><label class="wardrobe">Kostüm<select id="outfit" aria-label="Kostüm"></select></label><label class="showGlasses"><input type="checkbox" id="showGlasses" checked>Brille</label><label class="stageHeadset"><input type="checkbox" id="stageHeadset" checked>Headset beim Tanz</label><label class="wardrobe">Musikstil<select id="genre" aria-label="Musikstil"></select></label><span id="action">Ruhe</span></h2><div id="tiles"></div>
+<div id="westernTools" hidden style="padding:6px 0"><label><input id="westernAuto" type="checkbox" checked> Saloon-Show</label>　<label><input id="westernCamera" type="checkbox" checked> Kameraregie</label>　<small id="westernInfo"></small></div>
+<div id="concertTools" hidden><button id="leaveVillage">Zur Sternenbastion</button><small id="concertHint"></small></div>
+<div id="onyxActions"><div><button id="onyxStop">Ruhe · Esc</button><button id="onyxFold">Z · Anlegen</button><button id="onyxFlap">Y · Flügelschlag</button><button id="onyxFly">X · Fliegen</button></div>
+<div><select id="onyxSelect" aria-label="177 Onyx-Animationen"></select><label title="Waffe umschalten (4)"><input id="onyxWeapon" type="checkbox" checked> Waffe · 4</label><label><input id="onyxLoop" type="checkbox"> Loop</label><button id="onyxPlay">▶ Abspielen</button></div>
+<small>WASD bewegen · ⇧ Sprint · Q/E drehen · Leertaste springen · L lachen · V Angriff · R zurücksetzen</small></div>
+<div id="guestHelp" hidden>Nur Kopf und Gesicht · Körper bleibt in Ruhe<button id="editBlend" hidden>Blendshape-Editor</button></div><div class="keys"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Bewegen <em></em><kbd>⇧</kbd> Laufen <em></em><kbd>Q</kbd><kbd>E</kbd> Drehen <em></em><kbd>Leertaste</kbd> Springen</div></section></section>
 <aside><section class="panel audio"><h2><i data-lucide="audio-lines"></i>Audioquelle</h2>
-<div class="tabs"><button class="on" id="mic"><i data-lucide="mic"></i>Mikrofon</button><button id="wav"><i data-lucide="file-audio"></i>WAV-Datei</button></div>
+<div class="tabs"><button class="on" id="mic"><i data-lucide="mic"></i>Mikrofon</button><button id="wav"><i data-lucide="file-audio"></i>WAV / MP3</button></div>
 <div id="micro"><select id="device" aria-label="Eingabegerät"><option value="">Standardmikrofon</option></select><button class="primary" id="listen"><i data-lucide="mic"></i><span>Mikrofon aktivieren</span></button></div>
-<div id="file" hidden><input type="file" accept=".wav,audio/wav" id="upload" hidden><button id="choose"><i data-lucide="folder-open"></i><span>WAV auswählen</span></button><div class="player"><button id="play" disabled>▶</button><input id="seek" type="range" min="0" max="1" value="0" step=".01"><small id="duration">0:00</small></div><select id="wavMode" aria-label="Mundsteuerung für WAV" style="margin-top:8px;width:100%"><option value="auto">Automatisch · Musik erkennen</option><option value="vocals">Musik · nur Stimme</option><option value="speech">Sprache · Originalpegel</option></select><div class="music-controls">
+<div id="file" hidden><input type="file" accept=".wav,.mp3,audio/wav,audio/mpeg" id="upload" hidden><button id="choose"><i data-lucide="folder-open"></i><span>WAV / MP3 auswählen</span></button><div class="player"><button id="play" disabled>▶</button><input id="seek" type="range" min="0" max="1" value="0" step=".01"><small id="duration">0:00</small></div><select id="wavMode" aria-label="Mundsteuerung für WAV" style="margin-top:8px;width:100%"><option value="auto">Automatisch · Musik erkennen</option><option value="vocals">Musik · nur Stimme</option><option value="speech">Sprache · Originalpegel</option></select><div class="music-controls">
 <select id="headMusic" aria-label="Kopfbewegung zur Musik"><option value="off">Kopfbewegung aus</option><option value="rock">Rock · Headbanging</option><option value="metal">Metal · Doppeltakt</option><option value="ballad">Ballade · Wiegen</option><option value="cuddle">Kuschel · Liegende Acht</option></select>
 <small id="tempo" title="Geschätztes Tempo"></small>
 </div><div class="line" id="headPower" hidden><label for="musicPower">Stärke</label><input id="musicPower" type="range" min="0" max="100" value="75"><output id="musicValue">75 %</output></div>
@@ -58,10 +88,10 @@
 <div id="roomError" role="alert"></div>
 </dialog>
 <dialog id="guide"><h2>Studiosteuerung<button id="close">✕</button></h2>
-<p>Die Auswahl links unten wechselt die Figur. Varek, Veyra und Phoenix haben Körperaktionen. Wähle Kostüm und Musikstil unabhängig pro Figur. V startet den Gesang zur Audioquelle, J den Tanz. U startet bei Veyra und Phoenix den Walzer. Esc beendet die Aktion.</p><p>W A S D · Bewegen &nbsp; / &nbsp; Umschalt halten · Laufen<br>Q und E · Drehen &nbsp; / &nbsp; Leertaste · Springen<br>R · Zurück zur Markierung &nbsp; / &nbsp; Esc · Aktion beenden</p>
+<p>Die Auswahl links unten wechselt die Figur. Varek, Veyra und Phoenix haben Körperaktionen. Wähle Kostüm und Musikstil unabhängig pro Figur. V startet den Gesang zur Audioquelle, J den Tanz. O startet den Clip-Tanz im Originaltempo und wechselt zur Totalen. U startet bei Veyra und Phoenix den Walzer. Esc beendet die Aktion.</p><p>W A S D · Bewegen &nbsp; / &nbsp; Umschalt halten · Laufen<br>Q und E · Drehen &nbsp; / &nbsp; Leertaste · Springen<br>R · Zurück zur Markierung &nbsp; / &nbsp; Esc · Aktion beenden</p>
 <p>1 bis 3 · Kamera &nbsp; / &nbsp; F · Große Vorschau &nbsp; / &nbsp; B · Studio wechseln<br>Ziehen · Kamera schwenken &nbsp; / &nbsp; Mausrad · Zoom</p>
 <p>L · Lachen &nbsp; / &nbsp; G · Warnen &nbsp; / &nbsp; I · Untersuchen<br>T · Vierteldrehung &nbsp; / &nbsp; P · Sprechprobe</p>
 <p>C · Webcam ein / aus &nbsp; / &nbsp; N · Neutralposition setzen</p><p>M · Mikrofon an / aus &nbsp; / &nbsp; K · WAV starten / pausieren<br>Strg + Umschalt + R · Aufnahme starten / stoppen</p>
 <small>Die Aufnahme enthält das Bühnenbild und die gewählte Audioquelle. Beim Stoppen als WebM speichern. Das Mikrofon wird nicht auf die Lautsprecher gelegt. Alle Erkennungsmodelle laufen lokal.</small></dialog>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js"></script><script type="module" src="medallion.js"></script></body></html>
 
